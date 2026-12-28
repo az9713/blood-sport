@@ -1,0 +1,186 @@
+/// The request of the page, the prompt, the events of `claude` and the answer of Opus. Only text in, text out.
+namespace advice
+
+// The request. No field is a `str`, so no text from the page can reach the prompt: `prompt` writes the
+// parsed numbers and roles again.
+
+/// The place names of the game. Another word is not JSON for this type.
+@derive(std.Json, Copy)
+pub enum Role { GK, LB, CB, RB, LM, CM, DM, RM, LW, RW, ST }
+
+@derive(std.Json, Copy)
+@std.Json(deny_unknown_fields)
+pub struct Player { role: Role, rating: f64 }
+
+/// `stamina` and `possession` are percent, 0 to 100.
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Team {
+    form: u64,
+    press: f64,
+    line: f64,
+    width: f64,
+    risk: f64,
+    shoot: f64,
+    stamina: f64,
+    shots: u64,
+    xg: f64,
+    possession: f64,
+}
+
+/// Each chance is 0 to 1.
+@derive(std.Json, Copy)
+@std.Json(deny_unknown_fields)
+pub struct Chance { win: f64, draw: f64, loss: f64 }
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Situation { minute: f64, score: Vec<u64>, us: Team, them: Team, chance: Chance, bench: Vec<Player> }
+
+/// Why a text cannot be used.
+@derive(Show)
+pub struct Refused { why: str }
+
+/// False for NaN.
+priv fn within(x: f64, lo: f64, hi: f64) -> bool { x >= lo && x <= hi }
+
+priv fn Team.is_valid(t: Team) -> bool {
+    t.form <= 2 && within(t.press, 0.0, 2.0) && within(t.line, -10.0, 10.0) && within(t.width, 0.7, 1.3)
+        && within(t.risk, 0.0, 2.0) && within(t.shoot, 0.5, 2.0) && within(t.stamina, 0.0, 100.0)
+        && t.shots <= 200 && within(t.xg, 0.0, 50.0) && within(t.possession, 0.0, 100.0)
+}
+
+pub fn parse_situation(body: [u8]) -> Situation fails { Refused } {
+    let s = std.json.decode_bytes<Situation>(body) catch { e => fail Refused { why: "$e" } }
+    if !within(s.minute, 0.0, 130.0) { fail Refused { why: "minute is not 0 to 130" } }
+    if s.score.len() != 2 || s.score[0] > 99 || s.score[1] > 99 { fail Refused { why: "score is not two numbers to 99" } }
+    if !s.us.is_valid() || !s.them.is_valid() { fail Refused { why: "a number of a team is out of its range" } }
+    let c = s.chance
+    if !within(c.win, 0.0, 1.0) || !within(c.draw, 0.0, 1.0) || !within(c.loss, 0.0, 1.0) {
+        fail Refused { why: "a chance is not 0 to 1" }
+    }
+    if s.bench.len() > 12 { fail Refused { why: "the bench has more than 12 players" } }
+    for p in s.bench {
+        if !within(p.rating, 0.0, 100.0) { fail Refused { why: "a rating is not 0 to 100" } }
+    }
+    s
+}
+
+const RULES: str = """
+You are the coach of the team "us" in a computer football match. Propose up to 3 tactics for the rest of the match.
+Make them different from each other. The game plays each one many times and uses the best one.
+
+A tactic has these numbers:
+form: 0 = 4-3-3, 1 = 4-4-2, 2 = 3-5-2
+press: 0 to 2, 1 is normal. More players go to the ball, faster. This costs stamina.
+line: -10 to 10 metres, 0 is normal. Moves the shape forward when the other team has the ball.
+width: 0.7 to 1.3, 1 is normal. Sideways distance in attack.
+risk: 0 to 2, 1 is normal. How much the team accepts a pass that can fail, and runs behind the defence.
+shoot: 0.5 to 2, 1 is normal. How early the players shoot.
+
+Answer with JSON only, without other text:
+{"tactics":[{"name":"at most 40 characters","why":"at most 200 characters","form":0,"press":1,"line":0,"width":1,"risk":1,"shoot":1}]}
+
+The situation now. score is [us, them], chance is the forecast for "us", stamina and possession are percent, bench is the bench of "us":
+"""
+
+pub fn prompt(s: Situation) -> str { "$RULES\n${std.json.encode(s)}" }
+
+// The events of `claude`: one JSON object in each line.
+
+@derive(std.Json)
+priv struct Event {
+    @std.Json(rename: "type") kind: str,
+    subtype: Option<std.json.Value>,
+    @std.Json(rename: "apiKeySource") source: Option<std.json.Value>,
+    error: Option<std.json.Value>,
+    rate_limit_info: Option<Limit>,
+    is_error: bool = false,
+    result: Option<str>,
+}
+
+@derive(std.Json)
+priv struct Limit { status: Option<str>, @std.Json(rename: "isUsingOverage") overage: Option<bool> }
+
+/// What the lines said until now.
+pub struct Seen {
+    /// An init event said that no API key is in use.
+    free: bool = false,
+    /// Why no more calls are permitted.
+    stop: Option<str> = .None,
+    /// The answer of the model, or the reason why there is none.
+    answer: Option<str> = .None,
+    failed: bool = false,
+}
+
+priv fn is_text(v: Option<std.json.Value>, want: str) -> bool {
+    match v {
+        .Some(.Str(s)) => s == want,
+        _ => false,
+    }
+}
+
+/// Reads one event. A line that it cannot read stops the coach, because the line can be about money.
+pub fn Seen.read(mut seen: Seen, line: [u8]) {
+    let e = std.json.decode_bytes<Event>(line) ?? {
+        seen.stop = .Some("claude wrote a line that is not a known event")
+        return
+    }
+    if e.kind == "system" && is_text(e.subtype, "init") {
+        seen.free = is_text(e.source, "none")
+        if !seen.free { seen.stop = .Some("apiKeySource is not none: this call can cost money") }
+    }
+    if e.rate_limit_info is .Some(limit) {
+        let status = limit.status ?? ""
+        if limit.overage ?? false { seen.stop = .Some("isUsingOverage is true: the plan is used up and this costs money") }
+        if status != "allowed" && status != "allowed_warning" { seen.stop = .Some("a usage limit is reached") }
+    }
+    if is_text(e.error, "rate_limit") || is_text(e.error, "billing_error") { seen.stop = .Some("a usage limit is reached") }
+    if e.kind == "result" {
+        seen.failed = e.is_error || !is_text(e.subtype, "success")
+        seen.answer = e.result
+    }
+}
+
+// The answer.
+
+@derive(std.Json)
+pub struct Tactic { name: str, why: str, form: f64, press: f64, line: f64, width: f64, risk: f64, shoot: f64 }
+
+@derive(std.Json)
+priv struct Answer { tactics: Vec<Tactic> }
+
+/// The first `max` characters of `s`, without control characters.
+priv fn clean(s: str, max: u64) -> str {
+    let out: str = ""
+    let n: u64 = 0
+    for c in s.chars() {
+        if n == max { break }
+        if c < 32 || (c >= 127 && c < 160) { continue }
+        out.push_scalar(c)
+        n += 1
+    }
+    out
+}
+
+/// Up to 3 tactics from the text of the model. Text around the JSON is permitted, for example a code fence.
+pub fn parse_answer(text: str) -> Vec<Tactic> fails { Refused } {
+    let bytes = std.bytes.of_str(text)
+    let from = std.bytes.find_byte(bytes, 0, bytes.len(), '{')
+    let to = bytes.len()
+    while to > from && bytes[to - 1] != '}' { to -= 1 }
+    let a = std.json.decode_bytes<Answer>(bytes.view_of()[from..to]) catch { e => fail Refused { why: "the answer is not usable: $e" } }
+    if a.tactics.is_empty() { fail Refused { why: "the answer has no tactic" } }
+    a.tactics.truncate(3)
+    for t in mut a.tactics {
+        t.name = clean(t.name, 40)
+        t.why = clean(t.why, 200)
+        t.form = std.num.clamp(t.form.round(), 0.0, 2.0)
+        t.press = std.num.clamp(t.press, 0.0, 2.0)
+        t.line = std.num.clamp(t.line, -10.0, 10.0)
+        t.width = std.num.clamp(t.width, 0.7, 1.3)
+        t.risk = std.num.clamp(t.risk, 0.0, 2.0)
+        t.shoot = std.num.clamp(t.shoot, 0.5, 2.0)
+    }
+    a.tactics
+}

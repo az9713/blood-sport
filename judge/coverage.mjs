@@ -1,0 +1,10 @@
+// Which parts of the original rules do the judge's matches reach? Plays the reference only. node judge/coverage.mjs [matches] [first]
+import inspector from 'node:inspector'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
+const s = new inspector.Session(); s.connect(); const post = (m, p) => new Promise((ok, no) => s.post(m, p, (e, r) => e ? no(e) : ok(r)));
+await post('Profiler.enable'); await post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+const { duel } = await import('./run.mjs'); const { Ref } = await import('./ref.mjs'); const N = +process.argv[2] || 60, S = +process.argv[3] || 1; const mk = () => ({ read: 0 });
+const { plan, keys } = await import('./run.mjs'); const ev = {}; const Y = await import('./layout.mjs');
+for (let q = S; q < S + N; q++) { const c = plan(q), A = new Ref(c), k = keys(c, q); let n = 0; while (A.m.state !== 'full' && n < 90000) { A.step(k(n++)); if (c.human >= 0 && n % 5000 === 0) A.subs(c.human); for (const e of A.m.events) ev[e.type] = (ev[e.type] || 0) + 1; A.m.events.length = 0; } }
+const { result } = await post('Profiler.takePreciseCoverage'); console.log('events', JSON.stringify(ev), 'never:', Y.EV.filter(e => !ev[e]).join(' ') || 'none');
+for (const f of ['match', 'ai', 'ball', 'data']) { const r = result.find(x => x.url.endsWith(`/out/ref/${f}.js`)), src = fs.readFileSync(fileURLToPath(r.url), 'utf8'); const hit = new Uint8Array(src.length).fill(1); for (const fn of r.functions) for (const g of fn.ranges) hit.fill(g.count ? 1 : 0, g.startOffset, g.endOffset);
+  let miss = 0; const list = []; for (let i = 0; i < src.length;) { if (hit[i]) { i++; continue; } let j = i; while (j < src.length && !hit[j]) j++; miss += j - i; const line = src.slice(0, i).split('\n').length; list.push(`  ${f}.js:${line - 1} ${src.slice(i, j).replace(/\s+/g, ' ').slice(0, 150)}`); i = j; } console.log(`${f}.js: ${(100 * (1 - miss / src.length)).toFixed(1)}% of the text ran; not reached: ${list.length}`); console.log(list.join('\n')); }

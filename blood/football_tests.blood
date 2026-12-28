@@ -1,0 +1,446 @@
+/// The 30 tests of the original, with the same names and the same meaning, and one test for the
+/// event list. The first club has the players 0 to 10, the second one 11 to 21.
+namespace football
+
+const NOT: f64 = -1.0
+
+/// A match in play with the first club on the left and the second one on the right.
+priv fn rules_match() -> Match {
+    let m = Match.new([0, 1], 7)
+    m.begin()
+    m.state = .Play
+    m.rs = SetPiece {}
+    for p in 0..22 {
+        m.all[p].x = if side(p) == 1 { 40.0 } else { -40.0 }
+        m.all[p].z = (p % 11).to_f64() * 2.0 - 10.0
+    }
+    m
+}
+
+priv fn Match.set_x(mut m: Match, t: u64, x: f64) {
+    for p in t * 11..t * 11 + 11 { m.all[p].x = x }
+}
+
+priv fn Match.live(m: Match, t: u64) -> u64 {
+    let n: u64 = 0
+    for p in t * 11..t * 11 + 11 {
+        if !m.all[p].out { n += 1 }
+    }
+    n
+}
+
+// ---- ball and rules
+
+test "aiming hits its target with drag and spin" {
+    let b = Ball {}
+    b.aim(20.0, 1.5, 3.0, 1.0, 30.0, 0.0)
+    for _ in 0..60 { let _ = b.step(0.0) }
+    assert hyp3(b.x - 20.0, b.y - 1.5, b.z - 3.0) < 0.1
+}
+
+test "ground pass arrives at about the wanted speed" {
+    let g = ground_speed(20.0, 6.0)
+    let b = Ball { vx: g.0 }
+    while b.x < 20.0 && b.vx > 0.0 { let _ = b.step(0.0) }
+    assert (b.vx - 6.0).abs() < 0.7
+}
+
+test "offside: beyond second-last defender, level is onside, own half is onside" {
+    let m = rules_match()
+    m.set_x(1, -5.0)
+    m.all[11].x = 52.0
+    m.all[13].x = 30.0
+    m.ball = Ball { x: 10.0 }
+    m.all[9].x = 30.0
+    assert !m.is_off(9, m.off_line(0))
+    m.all[9].x = 31.0
+    assert m.is_off(9, m.off_line(0))
+    m.all[13].x = -5.0
+    m.all[9].x = -1.0
+    assert !m.is_off(9, m.off_line(0))
+    // Behind the ball.
+    m.all[9].x = 9.0
+    assert !m.is_off(9, m.off_line(0))
+}
+
+test "offside is judged at the kick and gives a free kick; a throw-in is exempt" {
+    let m = rules_match()
+    m.set_x(1, 0.0)
+    m.all[11].x = 52.0
+    m.all[9].x = 30.0
+    m.ball = Ball { x: 5.0 }
+    m.snap_off(5, true)
+    for p in m.all { assert !p.off }
+    m.snap_off(5, false)
+    assert m.all[9].off
+    m.gain(9, false)
+    assert m.rs.on && m.rs.kind is .Freekick
+    assert m.rs.t == 1
+}
+
+/// The ball leaves the pitch after a touch of team `last`; `kind` for team `t` must follow.
+priv fn check_line(last: u64, b: Ball, kind: Restart, t: u64) {
+    let m = rules_match()
+    m.last = last * 11 + 5
+    m.ball = b
+    m.lines()
+    assert m.rs.on && m.rs.kind == kind
+    assert m.rs.t == t
+}
+
+test "goal kick" { check_line(0, Ball { x: L + 0.3, z: 10.0 }, .Goalkick, 1) }
+
+test "corner" { check_line(1, Ball { x: L + 0.3, z: 10.0 }, .Corner, 0) }
+
+test "throw-in" { check_line(1, Ball { x: 3.0, z: W + 0.3 }, .Throwin, 0) }
+
+test "over the bar" { check_line(0, Ball { x: L + 0.3, y: 2.8 }, .Goalkick, 1) }
+
+test "ball on the line is still in play" {
+    let m = rules_match()
+    m.last = 5
+    m.ball = Ball { x: L + R - 0.01 }
+    m.lines()
+    assert m.state is .Play
+}
+
+/// The goal event, which must be the last one.
+priv fn Match.goal_event(m: Match) -> Event {
+    let e = m.events.at[m.events.n - 1]
+    assert e.kind is .Goal
+    e
+}
+
+test "goal and own goal count for the right team" {
+    let m = rules_match()
+    m.last = 14
+    m.ball = Ball { x: L + 0.3, y: 1.0 }
+    m.lines()
+    assert m.score[0] == 1 && m.score[1] == 0
+    assert m.goal_event().a == 1.0
+}
+
+test "foul in own box is a penalty, outside is a free kick" {
+    let cases: [(f64, Restart); 2] = [(42.0, .Penalty), (20.0, .Freekick)]
+    for c in cases {
+        let m = rules_match()
+        m.all[9].x = c.0
+        m.all[9].z = 0.0
+        m.foul(14, 9, true, true)
+        assert m.rs.on && m.rs.kind == c.1
+        assert m.rs.t == 0
+    }
+}
+
+test "second yellow sends the player off" {
+    let m = rules_match()
+    for _ in 0..2 { m.whistle_foul(14, 9, 0.0, 0.0, false, .Yellow) }
+    assert m.all[14].out
+    assert m.live(1) == 10
+}
+
+test "sent-off keeper is replaced by the bench keeper" {
+    let m = rules_match()
+    let first = m.all[11].man
+    m.send_off(11)
+    assert !m.all[11].out && m.all[11].man != first
+    assert m.role(11) is .Gk
+    assert m.live(1) == 10
+}
+
+test "at most five substitutions" {
+    let m = rules_match()
+    m.substitute(0, 9)
+    assert m.subs[0] == 5
+}
+
+test "keeper may not pick up a back-pass" {
+    let m = rules_match()
+    m.all[0].x = -50.0
+    m.all[0].z = 0.0
+    m.ball = Ball { x: -49.6, vx: -5.0 }
+    m.last = 3
+    m.backpass = 0
+    m.touch()
+    assert !m.hold
+}
+
+test "a drawn knock-out match ends with a shoot-out winner" {
+    let m = Match.new([0, 1], 3)
+    m.must_win = true
+    m.begin()
+    m.half = 2
+    m.state = .Play
+    m.score = [1, 1]
+    m.end_half()
+    let n: u64 = 0
+    while !(m.state is .Full) && n < 60 * 400 {
+        m.step(Input {})
+        n += 1
+    }
+    assert m.state is .Full
+    assert m.pens.s[0] != m.pens.s[1]
+}
+
+priv fn ball_after(seed: u32, steps: u64) -> f64 {
+    let m = Match.new([0, 1], seed)
+    m.begin()
+    for _ in 0..steps { m.step(Input {}) }
+    m.ball.x
+}
+
+test "same seed gives the same match" { assert ball_after(5, 4000) == ball_after(5, 4000) }
+
+test "a shot that goes in off the keeper is the goal of the shooter" {
+    let m = rules_match()
+    m.release()
+    m.shot = Shot {}
+    m.parry = Parry { on: true, shot: Shot { on: true, t: 0, p: 9, xg: 0.3 }, k: 11, at: m.t }
+    m.last = 11
+    m.goal(0)
+    let e = m.goal_event()
+    assert e.p == 9
+    assert e.a == 0.0
+    assert m.scorer == 9
+}
+
+test "events that do not fit are lost" {
+    let l = Events {}
+    for i in 0..100 { l.push(Event { p: i }) }
+    assert l.n == 64 && l.at[63].p == 63
+}
+
+// ---- the user, who plays with the first club
+
+/// A match in play: player 5 has the ball at x = 10 and looks to the right, and nobody is near.
+priv fn free_match(seed: u32) -> Match {
+    let m = Match.new([0, 1], seed)
+    m.human = 0
+    m.begin()
+    m.state = .Play
+    m.rs = SetPiece {}
+    for i in 0..11 {
+        let k = i.to_f64()
+        m.all[11 + i].x = if i < 2 { 50.0 } else { -30.0 - k }
+        m.all[11 + i].z = if i < 2 { 25.0 + k } else { k * 3.0 - 15.0 }
+        m.all[i].x = -35.0
+        m.all[i].z = k * 4.0 - 20.0
+        m.all[i].vx = 0.0
+        m.all[i].vz = 0.0
+        m.all[i].act = Action {}
+    }
+    m.all[5].x = 10.0
+    m.all[5].z = 0.0
+    m.all[5].h = 0.0
+    m.ball = Ball { x: 10.5 }
+    m.gain(5, false)
+    m.ctrl = 5
+    m.events.n = 0
+    m
+}
+
+priv fn Match.run(mut m: Match, steps: u64, i: Input) {
+    for _ in 0..steps { m.step(i) }
+}
+
+priv fn Match.put_at(mut m: Match, p: u64, x: f64, z: f64) {
+    m.all[p].x = x
+    m.all[p].z = z
+}
+
+test "pass goes to the team-mate in the stick direction" {
+    let ways: [(f64, f64); 3] = [(1.0, 0.0), (0.0, 1.0), (0.0, -1.0)]
+    for w in ways {
+        let m = free_match(2)
+        m.put_at(7, 10.0 + w.0 * 14.0, w.1 * 14.0)
+        m.step(Input { mx: w.0, mz: w.1, rel: [0.1, NOT, NOT, NOT] })
+        assert m.all[5].act.kick.mate == 7
+        m.run(12, Input {})
+        assert m.ball.vx * w.0 + m.ball.vz * w.1 > 5.0
+        // The control moves to the receiver.
+        assert m.ctrl == 7
+    }
+}
+
+/// The speed of a shot after a press of `held` seconds.
+priv fn shot_speed(held: f64) -> f64 {
+    let m = free_match(2)
+    m.all[5].x = 34.0
+    m.ball.x = 34.5
+    m.step(Input { mx: 1.0, rel: [NOT, NOT, NOT, held] })
+    m.run(16, Input {})
+    assert m.ball.vx > 12.0
+    m.ball.speed()
+}
+
+test "shot goes at the goal and a longer press is faster" { assert shot_speed(0.7) > shot_speed(0.1) + 2.0 }
+
+test "lob leaves the ground; through ball runs ahead of the runner" {
+    let m = free_match(2)
+    m.put_at(9, 35.0, 0.0)
+    m.step(Input { mx: 1.0, rel: [NOT, NOT, 0.5, NOT] })
+    m.run(30, Input {})
+    assert m.ball.y > 1.0
+    let n = free_match(2)
+    n.put_at(9, 24.0, 2.0)
+    n.all[9].vx = 6.0
+    n.step(Input { mx: 1.0, rel: [NOT, 0.2, NOT, NOT] })
+    n.run(75, Input {})
+    assert n.ball.x > 25.0
+}
+
+test "switch picks the outfield player who reaches the ball first" {
+    let m = free_match(2)
+    m.release()
+    m.ball = Ball { z: 20.0 }
+    m.last = 15
+    m.put_at(3, -2.0, 19.0)
+    m.ctrl = 9
+    m.target = NO
+    m.run(6, Input {})
+    m.step(Input { press: PRESS_SWITCH })
+    assert m.ctrl == 3
+}
+
+priv fn run_length(sprint: bool) -> f64 {
+    let m = free_match(2)
+    m.release()
+    m.ball.z = 30.0
+    m.ball.x = -40.0
+    m.ctrl = 5
+    m.run(120, Input { mx: 1.0, sprint })
+    m.all[5].x - 10.0
+}
+
+test "sprint is faster than a jog" { assert run_length(true) > run_length(false) * 1.2 }
+
+/// Steps with an input from `next` until the match is over; the ball must stay finite.
+priv fn play_out(mut m: Match, next: u64 -> Input) {
+    let n: u64 = 0
+    while !(m.state is .Full) && n < 60 * 60 * 15 {
+        n += 1
+        m.step(next(n))
+        m.events.n = 0
+        assert (m.ball.x + m.ball.y + m.ball.z).is_finite()
+    }
+    assert m.state is .Full
+}
+
+test "random input for two full matches never breaks the game" {
+    let presses: [u32; 7] = [PRESS_PASS, PRESS_SHOOT, PRESS_LOB, 0, PRESS_TACKLE, PRESS_SLIDE, PRESS_SWITCH]
+    // The place in `rel`; 4 is a button that does not kick.
+    let kicks: [u64; 7] = [0, 3, 2, 1, 4, 4, 4]
+    for s in [1u32, 2] {
+        let m = Match.new([0, 1], s)
+        m.human = 0
+        m.half_len = 120.0
+        m.begin()
+        let r = Rng { s }
+        let held = Input {}
+        play_out(mut m) { n =>
+            held.press = 0
+            held.rel = [NOT; 4]
+            if n % 20 == 0 {
+                let b = (r.next() * 7.0).to_u64()
+                held.mx = r.next() * 2.0 - 1.0
+                held.mz = r.next() * 2.0 - 1.0
+                held.sprint = r.next() < 0.5
+                held.press = presses[b]
+                let time = r.next()
+                if kicks[b] < 4 { held.rel[kicks[b]] = time }
+            }
+            held
+        }
+    }
+}
+
+test "a restart pressed too early is taken as soon as the referee is ready" {
+    let m = Match.new([0, 1], 2)
+    m.human = 0
+    m.begin()
+    m.ctrl = m.rs.taker
+    if m.rs.t != 0 { m.restart(.Kickoff, 0, 0.0, 0.0) }
+    m.place()
+    m.run(5, Input {})
+    m.step(Input { mx: -1.0, rel: [0.1, NOT, NOT, NOT] })
+    assert m.state is .Dead
+    m.run(150, Input {})
+    assert m.state is .Play
+}
+
+/// Does player `p` get the ball within `steps`?
+priv fn Match.gets(mut m: Match, p: u64, steps: u64, i: Input) -> bool {
+    for _ in 0..steps {
+        m.step(i)
+        if m.owner == p { return true }
+    }
+    false
+}
+
+test "the receiver meets the pass when the stick stays held in the pass direction" {
+    let ways: [(f64, f64); 4] = [(1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (0.7, 0.7)]
+    for w in ways {
+        let m = free_match(2)
+        m.put_at(7, 10.0 + w.0 * 14.0, w.1 * 14.0)
+        m.step(Input { mx: w.0, mz: w.1, rel: [0.1, NOT, NOT, NOT] })
+        assert m.gets(7, 150, Input { mx: w.0, mz: w.1 })
+    }
+}
+
+test "a tapped team-mate gets the pass or the lob, whatever the stick says" {
+    for b in [Button.Pass, Button.Lob] {
+        let m = free_match(2)
+        m.put_at(7, 12.0, 18.0)
+        m.put_at(8, 26.0, 0.0)
+        let i = Input { mx: 1.0, to: 7 }
+        i.rel[b.tag()] = 0.2
+        m.step(i)
+        assert m.all[5].act.kick.mate == 7
+        assert m.all[5].act.kind == if b is .Pass { Kind.Pass } else { Kind.Lob }
+        assert m.gets(7, 240, Input { mx: 1.0 })
+    }
+}
+
+test "a tap without the ball takes over that player, never the keeper" {
+    let m = free_match(2)
+    m.gain(17, false)
+    m.step(Input { to: 4, rel: [0.2, NOT, NOT, NOT] })
+    assert m.ctrl == 4
+    m.step(Input { to: 0, rel: [0.2, NOT, NOT, NOT] })
+    assert m.ctrl == 4
+}
+
+test "automatic switching picks a much closer player, and only when it is on" {
+    for auto in [true, false] {
+        let m = free_match(2)
+        m.auto_switch = auto
+        m.put_at(17, 0.0, 0.0)
+        m.release()
+        m.ball.x = 0.0
+        m.ball.z = 0.0
+        m.gain(17, false)
+        m.put_at(9, 40.0, 20.0)
+        m.put_at(3, -5.0, 1.0)
+        m.ctrl = 9
+        m.run(8, Input {})
+        assert (m.ctrl == 3) == auto
+    }
+}
+
+test "random taps for a full match never break the game" {
+    let m = Match.new([0, 1], 4)
+    m.human = 0
+    m.auto_switch = true
+    m.half_len = 120.0
+    m.begin()
+    let r = Rng { s: 9 }
+    play_out(mut m) { n =>
+        let i = Input { mx: r.next() * 2.0 - 1.0, mz: r.next() * 2.0 - 1.0 }
+        if n % 15 == 0 {
+            i.to = (r.next() * 11.0).to_u64()
+            let b: Button = if r.next() < 0.5 { .Pass } else { .Lob }
+            i.rel[b.tag()] = 0.2
+        }
+        i
+    }
+}

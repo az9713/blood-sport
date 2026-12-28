@@ -1,0 +1,12 @@
+#!/bin/bash
+# Diary wrapper: runs the real blood and records every call. Install as the first `blood` on PATH.
+LOG="${BLOOD_DIARY:-$HOME/football/diary.jsonl}"; o=$(mktemp); e=$(mktemp); s=$(date +%s%N)
+"$HOME/.blood/bin/blood" "$@" >"$o" 2>"$e"; rc=$?; cat "$o"; cat "$e" >&2
+python3 - "$LOG" "$o" "$e" "$rc" "$(( ($(date +%s%N)-s)/1000000 ))" "${DIARY_WHO:-unknown}" "$PWD" "$@" <<'P'
+import sys,json,time
+log,o,e,rc,ms,who,cwd,*a=sys.argv[1:]
+r=lambda p:open(p,errors='replace').read()
+O,E=r(o),r(e)
+open(log,'a').write(json.dumps(dict(at=time.strftime('%Y-%m-%dT%H:%M:%S'),who=who,args=a,exit=int(rc),ms=int(ms),out_chars=len(O),err_chars=len(E),out=O[:3000],err=E[:3000]))+'\n')
+P
+rm -f "$o" "$e"; exit $rc

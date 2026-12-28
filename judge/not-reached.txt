@@ -1,0 +1,43 @@
+ ai.js:100 || 1
+ ai.js:101 && Math.abs(m.ball.z) > 13
+ ai.js:101 && fw
+ ai.js:101 && m.owner?.t === p.t
+ ai.js:101 { p.tx = d * Math.min(L - 6 - p.err * 5, Math.max(lim, m.ball.x * d - .5)); p.tz = -Math.sign(m.ball.z) * (p.a.role === 'ST' ? -1.5 : 5) + (p.err - .5
+ ai.js:111 || 1
+ ai.js:122 || { x: p.x, z: p.z * .8, s: .3 }
+ ai.js:123 || 1
+ ai.js:13 || 1
+ ai.js:136 || s.at(-1)
+ ai.js:137 || 1
+ ai.js:152 else m.kick(k, 'clear', { aim: { x: d * L, z: 0 } });
+ ai.js:156 || 1
+ ai.js:159 tz += 5;
+ ai.js:20 : null
+ ai.js:27 || [20, 0]
+ ai.js:30 ?? 0
+ ai.js:35 || 1
+ ai.js:64 || 1
+ ai.js:66 || 1
+ ai.js:81 || b
+ ai.js:83 return;
+ ai.js:88 || 1
+ match.js:111 : p.h
+ match.js:111 ?? 0
+ match.js:129 ?? 25
+ match.js:139 || 1
+ match.js:146 return this.offside(p);
+ match.js:147 || 1
+ match.js:180 { const k = this.teams[p.t].bench.find(b => b.role === 'GK'), v = this.live(p.t).find(q => /ST|W/.test(q.a.role)); if (k && v) { p.out = false; v.out
+ match.js:184 return false;
+ match.js:196 || 1
+ match.js:201 ?? 0
+ match.js:217 || xi[1]
+ match.js:224 return this.endHalf();
+ match.js:227 return;
+ match.js:259 ? 'cross'
+ match.js:35 ?? L
+ match.js:41 return;
+ match.js:46 || {}
+ match.js:50 ?? 0
+ match.js:82 this.release();
+ match.js:86 return this.offside(p);

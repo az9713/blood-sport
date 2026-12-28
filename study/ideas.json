@@ -1,0 +1,512 @@
+[
+ {
+  "i": 0,
+  "min": 1,
+  "score": "0-0",
+  "t": 0,
+  "base": 1.375,
+  "random": 0.76,
+  "opus": 0.61,
+  "rule": 1.425,
+  "ideaRandom": -0.21666666666666667,
+  "ideaOpus": 0.1972222222222222,
+  "changed": [
+   "Random 1",
+   "Random 3",
+   "Controlled high press 4-3-3"
+  ]
+ },
+ {
+  "i": 1,
+  "min": 16,
+  "score": "0-0",
+  "t": 1,
+  "base": 1.6749999999999998,
+  "random": 0.605,
+  "opus": 0.66,
+  "rule": 1.11,
+  "ideaRandom": 0.08888888888888889,
+  "ideaOpus": 0.2638888888888889,
+  "changed": [
+   "Random 3",
+   "Random 1",
+   "Controlled high press"
+  ]
+ },
+ {
+  "i": 2,
+  "min": 31,
+  "score": "0-1",
+  "t": 0,
+  "base": 0.6950000000000001,
+  "random": 0.21000000000000002,
+  "opus": 0.73,
+  "rule": 1.3,
+  "ideaRandom": 0.15138888888888888,
+  "ideaOpus": 0.48888888888888893,
+  "changed": [
+   "Random 3",
+   "Random 3",
+   "High press, wide 4-3-3"
+  ]
+ },
+ {
+  "i": 3,
+  "min": 46,
+  "score": "0-0",
+  "t": 1,
+  "base": 1.0550000000000002,
+  "random": 0.8674999999999999,
+  "opus": 0.765,
+  "rule": 0.945,
+  "ideaRandom": 0.4305555555555556,
+  "ideaOpus": 0.23055555555555554,
+  "changed": [
+   "Random 1",
+   "Random 1",
+   "Wide 4-3-3 high press"
+  ]
+ },
+ {
+  "i": 4,
+  "min": 61,
+  "score": "1-0",
+  "t": 0,
+  "base": 2.35,
+  "random": 0.3275,
+  "opus": 0.27,
+  "rule": 0.345,
+  "ideaRandom": -0.05555555555555556,
+  "ideaOpus": -0.07500000000000001,
+  "changed": [
+   "Random 3",
+   "Random 1",
+   "High press for the second goal"
+  ]
+ },
+ {
+  "i": 5,
+  "min": 76,
+  "score": "3-0",
+  "t": 1,
+  "base": 0,
+  "random": 0,
+  "opus": 0,
+  "rule": 0.005,
+  "ideaRandom": 0,
+  "ideaOpus": 0,
+  "changed": [
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "i": 6,
+  "min": 16,
+  "score": "0-0",
+  "t": 0,
+  "base": 1.135,
+  "random": 0.6799999999999999,
+  "opus": 0.865,
+  "rule": 1.425,
+  "ideaRandom": -0.005555555555555564,
+  "ideaOpus": 0.16666666666666666,
+  "changed": [
+   "Random 3",
+   "Random 1",
+   "High press, win the ball back"
+  ]
+ },
+ {
+  "i": 7,
+  "min": 31,
+  "score": "1-0",
+  "t": 1,
+  "base": 0.315,
+  "random": 0.2275,
+  "opus": 0.475,
+  "rule": 0.815,
+  "ideaRandom": 0.1625,
+  "ideaOpus": 0.3333333333333333,
+  "changed": [
+   "Random 2",
+   "Random 1",
+   "High press 4-3-3"
+  ]
+ },
+ {
+  "i": 8,
+  "min": 46,
+  "score": "0-1",
+  "t": 0,
+  "base": 0.375,
+  "random": 0.395,
+  "opus": 0.61,
+  "rule": 1.04,
+  "ideaRandom": 0.12499999999999999,
+  "ideaOpus": 0.39999999999999997,
+  "changed": [
+   "Random 1",
+   null,
+   "High press overload"
+  ]
+ },
+ {
+  "i": 9,
+  "min": 61,
+  "score": "1-1",
+  "t": 1,
+  "base": 2.04,
+  "random": 0.0275,
+  "opus": 0.045,
+  "rule": 0.3,
+  "ideaRandom": -0.3347222222222222,
+  "ideaOpus": 0.20555555555555557,
+  "changed": [
+   "Random 3",
+   null,
+   "Direct attack, early shots"
+  ]
+ },
+ {
+  "i": 10,
+  "min": 76,
+  "score": "0-1",
+  "t": 0,
+  "base": 0.05,
+  "random": 0,
+  "opus": 0.1,
+  "rule": 0.11,
+  "ideaRandom": -0.020833333333333332,
+  "ideaOpus": 0.041666666666666664,
+  "changed": [
+   null,
+   null,
+   "All-out high press"
+  ]
+ },
+ {
+  "i": 11,
+  "min": 1,
+  "score": "0-0",
+  "t": 1,
+  "base": 1.305,
+  "random": 0.595,
+  "opus": 0.535,
+  "rule": 1.235,
+  "ideaRandom": 0.10972222222222222,
+  "ideaOpus": -0.030555555555555558,
+  "changed": [
+   "Random 3",
+   "Random 1",
+   "Controlled 4-3-3 press"
+  ]
+ },
+ {
+  "i": 12,
+  "min": 31,
+  "score": "0-0",
+  "t": 0,
+  "base": 1.62,
+  "random": 0.28,
+  "opus": 0.865,
+  "rule": 0.955,
+  "ideaRandom": -0.09444444444444444,
+  "ideaOpus": 0.44166666666666665,
+  "changed": [
+   null,
+   "Random 3",
+   "High press, win it early"
+  ]
+ },
+ {
+  "i": 13,
+  "min": 46,
+  "score": "1-0",
+  "t": 1,
+  "base": 0.27,
+  "random": 0.195,
+  "opus": 0.395,
+  "rule": 0.45,
+  "ideaRandom": 0.18611111111111112,
+  "ideaOpus": 0.37777777777777777,
+  "changed": [
+   "Random 1",
+   "Random 2",
+   "High press 4-3-3"
+  ]
+ },
+ {
+  "i": 14,
+  "min": 61,
+  "score": "1-0",
+  "t": 0,
+  "base": 2.765,
+  "random": 0.11249999999999999,
+  "opus": 0.185,
+  "rule": 0.205,
+  "ideaRandom": 0.0013888888888888885,
+  "ideaOpus": -0.019444444444444448,
+  "changed": [
+   "Random 2",
+   "Random 3",
+   "Press high for the second goal"
+  ]
+ },
+ {
+  "i": 15,
+  "min": 76,
+  "score": "0-0",
+  "t": 1,
+  "base": 1.7149999999999999,
+  "random": 0.115,
+  "opus": 0.435,
+  "rule": 0.285,
+  "ideaRandom": -0.02083333333333333,
+  "ideaOpus": 0.3416666666666666,
+  "changed": [
+   null,
+   "Random 1",
+   "High press blitz"
+  ]
+ },
+ {
+  "i": 16,
+  "min": 1,
+  "score": "0-0",
+  "t": 0,
+  "base": 1.1800000000000002,
+  "random": 0.8674999999999999,
+  "opus": 0.77,
+  "rule": 1.45,
+  "ideaRandom": 0.37083333333333335,
+  "ideaOpus": 0.18055555555555558,
+  "changed": [
+   "Random 2",
+   "Random 1",
+   "High press 4-3-3"
+  ]
+ },
+ {
+  "i": 17,
+  "min": 16,
+  "score": "0-0",
+  "t": 1,
+  "base": 1.32,
+  "random": 0.315,
+  "opus": 0.895,
+  "rule": 1.21,
+  "ideaRandom": -0.2638888888888889,
+  "ideaOpus": -0.14444444444444446,
+  "changed": [
+   "Random 1",
+   null,
+   "High press, direct attack"
+  ]
+ },
+ {
+  "i": 18,
+  "min": 46,
+  "score": "0-0",
+  "t": 0,
+  "base": 1.3050000000000002,
+  "random": 0.1675,
+  "opus": 0.53,
+  "rule": 1.13,
+  "ideaRandom": -0.2041666666666667,
+  "ideaOpus": 0.45555555555555555,
+  "changed": [
+   "Random 2",
+   null,
+   "High press, direct runs"
+  ]
+ },
+ {
+  "i": 19,
+  "min": 61,
+  "score": "1-2",
+  "t": 1,
+  "base": 2.82,
+  "random": 0.06,
+  "opus": 0.055,
+  "rule": 0.14,
+  "ideaRandom": -0.07222222222222223,
+  "ideaOpus": 0.019444444444444448,
+  "changed": [
+   null,
+   "Random 3",
+   "High press for the third goal"
+  ]
+ },
+ {
+  "i": 20,
+  "min": 76,
+  "score": "0-1",
+  "t": 0,
+  "base": 0.105,
+  "random": 0.0925,
+  "opus": 0.175,
+  "rule": 0.2,
+  "ideaRandom": 0.0375,
+  "ideaOpus": 0.18888888888888888,
+  "changed": [
+   "Random 1",
+   "Random 2",
+   "All-out high press"
+  ]
+ },
+ {
+  "i": 21,
+  "min": 1,
+  "score": "0-0",
+  "t": 1,
+  "base": 1.18,
+  "random": 0.9675,
+  "opus": 1.14,
+  "rule": 1.26,
+  "ideaRandom": 0.30833333333333335,
+  "ideaOpus": 0.16388888888888886,
+  "changed": [
+   "Random 2",
+   "Random 3",
+   "Wide 4-3-3 high press"
+  ]
+ },
+ {
+  "i": 22,
+  "min": 16,
+  "score": "0-0",
+  "t": 0,
+  "base": 0.975,
+  "random": 0.535,
+  "opus": 0.95,
+  "rule": 1.235,
+  "ideaRandom": 0.3694444444444444,
+  "ideaOpus": 0.2777777777777778,
+  "changed": [
+   "Random 1",
+   "Random 1",
+   "High press 4-3-3"
+  ]
+ },
+ {
+  "i": 23,
+  "min": 31,
+  "score": "0-0",
+  "t": 1,
+  "base": 0.875,
+  "random": 0.1725,
+  "opus": 0.68,
+  "rule": 1.005,
+  "ideaRandom": -0.002777777777777782,
+  "ideaOpus": 0.07222222222222223,
+  "changed": [
+   "Random 3",
+   null,
+   "High press 4-3-3"
+  ]
+ },
+ {
+  "i": 24,
+  "min": 61,
+  "score": "0-2",
+  "t": 0,
+  "base": 0.005,
+  "random": 0.0275,
+  "opus": 0.07,
+  "rule": 0.105,
+  "ideaRandom": 0.011111111111111112,
+  "ideaOpus": 0.049999999999999996,
+  "changed": [
+   "Random 1",
+   "Random 3",
+   "All-out high press"
+  ]
+ },
+ {
+  "i": 25,
+  "min": 76,
+  "score": "0-1",
+  "t": 1,
+  "base": 2.7199999999999998,
+  "random": 0,
+  "opus": 0,
+  "rule": 0.12,
+  "ideaRandom": -0.11388888888888887,
+  "ideaOpus": -0.07222222222222223,
+  "changed": [
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "i": 26,
+  "min": 1,
+  "score": "0-0",
+  "t": 0,
+  "base": 1.615,
+  "random": 0.865,
+  "opus": 0.69,
+  "rule": 1.035,
+  "ideaRandom": 0.42083333333333334,
+  "ideaOpus": 0.20555555555555552,
+  "changed": [
+   "Random 1",
+   "Random 3",
+   "Controlled high press"
+  ]
+ },
+ {
+  "i": 27,
+  "min": 16,
+  "score": "0-0",
+  "t": 1,
+  "base": 1.885,
+  "random": 0.1775,
+  "opus": 0.735,
+  "rule": 0.8,
+  "ideaRandom": -0.09444444444444443,
+  "ideaOpus": 0.05555555555555558,
+  "changed": [
+   "Random 3",
+   "Random 2",
+   "High press, early shots"
+  ]
+ },
+ {
+  "i": 28,
+  "min": 31,
+  "score": "0-1",
+  "t": 0,
+  "base": 0.15,
+  "random": 0.21,
+  "opus": 0.84,
+  "rule": 0.72,
+  "ideaRandom": 0.020833333333333343,
+  "ideaOpus": 0.3111111111111111,
+  "changed": [
+   "Random 1",
+   null,
+   "High press 4-3-3"
+  ]
+ },
+ {
+  "i": 29,
+  "min": 46,
+  "score": "0-1",
+  "t": 1,
+  "base": 2.45,
+  "random": 0.2375,
+  "opus": 0.23,
+  "rule": 0.385,
+  "ideaRandom": 0.08194444444444443,
+  "ideaOpus": -0.06111111111111114,
+  "changed": [
+   "Random 1",
+   "Random 1",
+   "High press for the second goal"
+  ]
+ }
+]

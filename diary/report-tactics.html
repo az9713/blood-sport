@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Report: step 2, part 1 (tactics, forks, substitutions)</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0f172a; color: #cbd5e1; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+nav.top { font-size: 14px; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid #334155; }
+h1, h2, h3, h4 { color: #e2e8f0; line-height: 1.3; }
+h1 { font-size: 2em; margin-top: 0; }
+h2 { border-bottom: 1px solid #1e293b; padding-bottom: 6px; margin-top: 2em; }
+a { color: #2dd4bf; }
+a:hover { color: #fb923c; }
+strong { color: #e2e8f0; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; background: #1e293b; color: #fb923c; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 14px; overflow-x: auto; line-height: 1.45; }
+pre code { background: none; color: #e2e8f0; padding: 0; overflow-wrap: normal; }
+table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1em 0; font-size: 0.95em; }
+th, td { border: 1px solid #334155; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #1e293b; color: #e2e8f0; }
+tr:nth-child(even) td { background: #131c31; }
+blockquote { margin: 1em 0; padding: 8px 16px; background: #1e293b; border-left: 4px solid #fb923c; border-radius: 0 8px 8px 0; color: #cbd5e1; }
+hr { border: 0; border-top: 1px solid #334155; margin: 2em 0; }
+footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
+</style>
+</head>
+<body>
+<main>
+<nav class="top"><a href="../play/">Play the game</a> · <a href="../report.html">Study report</a> · <a href="../diary/report-tactics.html">Tactics</a> · <a href="../diary/mistakes-port.html">Mistakes in the rules</a> · <a href="../diary/mistakes-coach.html">Mistakes in the coach server</a> · <a href="../brainstorm.html">Plan</a> · <a href="https://github.com/az9713/blood-sport">Code</a></nav>
+<blockquote>
+<p><strong>Note of the main session, 2026-12-27:</strong> the open decision on <code>press 0</code> is closed. Below 1, players also ran 30% slower and tackled less; at 0 they never tackled (0.0 fouls in 300 matches). <code>SPEC-2.md</code> asks only for waiting, so <code>blood/ai.blood</code> now uses at least 1 for running and tackling. New <code>press 0</code>: goal difference -2.17 ±0.28, 2.4 fouls. The other rows did not change. The table of the accepted build (sha256 starts with 95bf8848) is <code>table-tactics.txt</code>.</p>
+</blockquote>
+<h1 id="report-step-2-part-1-tactics-forks-substitutions">Report: step 2, part 1 (tactics, forks, substitutions)</h1>
+<p>The part is done. <code>check.sh</code> gives all PASS, exit 0, 63 s, with the judge of step 1 unchanged. <code>press 0</code> looks broken, and <code>shoot</code> has no measurable effect. One decision is open: see the end.</p>
+<h2 id="files">Files</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Lines</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>blood/ai.blood</code></td>
+<td>1110</td>
+</tr>
+<tr>
+<td><code>blood/match.blood</code></td>
+<td>1696</td>
+</tr>
+<tr>
+<td><code>blood/football_tests.blood</code> (not changed)</td>
+<td>446</td>
+</tr>
+<tr>
+<td><code>blood/ball.blood</code></td>
+<td>260</td>
+</tr>
+<tr>
+<td><code>blood/data.blood</code></td>
+<td>246</td>
+</tr>
+<tr>
+<td><code>blood/border.blood</code></td>
+<td>210</td>
+</tr>
+<tr>
+<td><code>blood/package.blood</code> (not changed)</td>
+<td>7</td>
+</tr>
+<tr>
+<td><code>check.sh</code></td>
+<td>60</td>
+</tr>
+<tr>
+<td><code>judge/tactics.mjs</code> (new)</td>
+<td>77</td>
+</tr>
+<tr>
+<td><code>diary/mistakes-port.md</code> (new)</td>
+<td>56</td>
+</tr>
+</tbody>
+</table>
+<p>The builder did not make or change <code>judge/adapter.mjs</code>, <code>judge/speed.mjs</code> or the new files in <code>web/</code>.</p>
+<h2 id="checks-on-the-final-build-sha256-starts-with-1e6c7c63">Checks on the final build (sha256 starts with 1e6c7c63)</h2>
+<ul>
+<li><strong>Judge of step 1:</strong> 460 matches are equal in every number of every step: 60 in <code>check.sh</code> and 400 new ones (seeds 90001 to 90400, 8,496,408 steps).</li>
+<li><strong>Forks with seed 0:</strong> 12 matches, 77,592 steps, equal in every number and event. The original keeps the same bytes after the forks run.</li>
+<li><strong>Forks with other seeds:</strong> 48 different ends of 48.</li>
+<li><strong>Forks of a match with a user:</strong> 116 forks in <code>check.sh</code> and 2,645 in one wider run. All ended, and none had a user.</li>
+<li><strong>Limits and <code>fb_swap</code>:</strong> each limit holds, and each case in the SPEC is refused.</li>
+<li><strong>Planted errors:</strong> <code>check.sh</code> plants one error for each judge, and both are found. Four more were planted by hand. The judge found three at once: a new generator at seed 0, a wrong <code>press</code> limit, and one step too many in <code>fb_run</code>. It missed the fourth, a fork that keeps its user. The judge was corrected and now finds all four.</li>
+</ul>
+<h2 id="speed-of-fb_run">Speed of <code>fb_run</code></h2>
+<p>40 matches from the kick-off, <code>halfMin</code> 2, WebAssembly in Node, best of 12 runs.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>us a step</th>
+<th>ms a match</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Before</td>
+<td>4.68</td>
+<td>89.1</td>
+</tr>
+<tr>
+<td>After</td>
+<td>4.29</td>
+<td>81.6</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The gain is about 8%. It comes from four changes in the step itself, so <code>fb_step</code> has them too: the values of a runner are calculated once for each search, sine and cosine come from one call, pairs of players who are far apart skip the square root, and the test for a header stops early.</li>
+<li>Event records are still built, but the full list does not store them. The referee still moves. A version that skips both gave no measurable gain, so it was removed.</li>
+</ul>
+<h2 id="what-each-tactic-does">What each tactic does</h2>
+<p>Command: <code>node judge/tactics.mjs out/football.wasm table 300 5</code> (272 s, 5 workers). Each row is 300 matches of 2 x 4 minutes, with the same seeds and the two sides changed in turn. A value is the change against the same match with the default tactic, for the team that has the tactic, with the 95% error. <code>*</code> means larger than the error. There are 78 cells, so about 4 stars can come from chance.</p>
+<table>
+<thead>
+<tr>
+<th>Tactic</th>
+<th>Goal difference</th>
+<th>Shots</th>
+<th>Shots against</th>
+<th>Expected goals</th>
+<th>Expected goals against</th>
+<th>Stamina at end, %</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>press 0</td>
+<td>-3.00 ±0.29*</td>
+<td>-4.99 ±0.52*</td>
+<td>+11.39 ±0.69*</td>
+<td>-0.40 ±0.05*</td>
+<td>+0.84 ±0.07*</td>
+<td>+3.52 ±0.22*</td>
+</tr>
+<tr>
+<td>press 2</td>
+<td>+1.86 ±0.30*</td>
+<td>+7.19 ±0.80*</td>
+<td>-3.81 ±0.61*</td>
+<td>+0.80 ±0.09*</td>
+<td>-0.25 ±0.06*</td>
+<td>-3.69 ±0.30*</td>
+</tr>
+<tr>
+<td>line -10</td>
+<td>-1.22 ±0.28*</td>
+<td>-2.88 ±0.56*</td>
+<td>+3.59 ±0.74*</td>
+<td>-0.22 ±0.05*</td>
+<td>+0.22 ±0.07*</td>
+<td>-2.91 ±0.30*</td>
+</tr>
+<tr>
+<td>line 10</td>
+<td>+1.43 ±0.28*</td>
+<td>+2.76 ±0.70*</td>
+<td>-5.34 ±0.54*</td>
+<td>+0.27 ±0.07*</td>
+<td>-0.38 ±0.05*</td>
+<td>+3.46 ±0.21*</td>
+</tr>
+<tr>
+<td>width 0.7</td>
+<td>+0.03 ±0.29</td>
+<td>+0.51 ±0.66</td>
+<td>-0.18 ±0.65</td>
+<td>+0.05 ±0.06</td>
+<td>-0.02 ±0.06</td>
+<td>+0.67 ±0.25*</td>
+</tr>
+<tr>
+<td>width 1.3</td>
+<td>-0.51 ±0.28*</td>
+<td>-1.30 ±0.61*</td>
+<td>+0.71 ±0.66*</td>
+<td>-0.09 ±0.06*</td>
+<td>+0.03 ±0.06</td>
+<td>-0.68 ±0.26*</td>
+</tr>
+<tr>
+<td>risk 0</td>
+<td>-0.59 ±0.28*</td>
+<td>-1.49 ±0.62*</td>
+<td>+0.02 ±0.64</td>
+<td>-0.14 ±0.06*</td>
+<td>+0.02 ±0.06</td>
+<td>+2.02 ±0.25*</td>
+</tr>
+<tr>
+<td>risk 2</td>
+<td>-1.27 ±0.29*</td>
+<td>-1.74 ±0.61*</td>
+<td>+5.71 ±0.75*</td>
+<td>-0.11 ±0.06*</td>
+<td>+0.38 ±0.07*</td>
+<td>+0.23 ±0.24</td>
+</tr>
+<tr>
+<td>shoot 0.5</td>
+<td>-0.07 ±0.21</td>
+<td>-0.38 ±0.50</td>
+<td>+0.10 ±0.51</td>
+<td>+0.04 ±0.05</td>
+<td>+0.01 ±0.05</td>
+<td>-0.01 ±0.21</td>
+</tr>
+<tr>
+<td>shoot 2</td>
+<td>+0.00 ±0.11</td>
+<td>-0.02 ±0.22</td>
+<td>+0.05 ±0.22</td>
+<td>-0.01 ±0.02</td>
+<td>+0.01 ±0.02</td>
+<td>-0.05 ±0.09</td>
+</tr>
+<tr>
+<td>form 4-3-3</td>
+<td>-0.21 ±0.29</td>
+<td>-0.20 ±0.64</td>
+<td>+0.24 ±0.69</td>
+<td>-0.03 ±0.06</td>
+<td>+0.02 ±0.06</td>
+<td>-1.03 ±0.25*</td>
+</tr>
+<tr>
+<td>form 4-4-2</td>
+<td>-0.14 ±0.30</td>
+<td>-0.22 ±0.70</td>
+<td>+0.18 ±0.66</td>
+<td>-0.00 ±0.06</td>
+<td>+0.00 ±0.06</td>
+<td>+0.42 ±0.25*</td>
+</tr>
+<tr>
+<td>form 3-5-2</td>
+<td>+0.38 ±0.31*</td>
+<td>+0.73 ±0.69*</td>
+<td>-1.26 ±0.68*</td>
+<td>+0.08 ±0.07*</td>
+<td>-0.12 ±0.06*</td>
+<td>+0.49 ±0.24*</td>
+</tr>
+</tbody>
+</table>
+<p>The team itself, mean of a match:</p>
+<table>
+<thead>
+<tr>
+<th>Tactic</th>
+<th>Shots</th>
+<th>Passes</th>
+<th>Passes that arrive</th>
+<th>Has the ball</th>
+<th>Fouls</th>
+<th>Offsides</th>
+<th>Matches that changed, of 300</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>default</td>
+<td>8.5</td>
+<td>128</td>
+<td>74%</td>
+<td>50%</td>
+<td>5.2</td>
+<td>1.2</td>
+<td>0</td>
+</tr>
+<tr>
+<td>press 0</td>
+<td>3.6</td>
+<td>129</td>
+<td>77%</td>
+<td>52%</td>
+<td>0.0</td>
+<td>1.0</td>
+<td>300</td>
+</tr>
+<tr>
+<td>press 2</td>
+<td>15.7</td>
+<td>139</td>
+<td>72%</td>
+<td>53%</td>
+<td>10.8</td>
+<td>1.6</td>
+<td>300</td>
+</tr>
+<tr>
+<td>line -10</td>
+<td>5.7</td>
+<td>135</td>
+<td>76%</td>
+<td>53%</td>
+<td>5.3</td>
+<td>1.1</td>
+<td>300</td>
+</tr>
+<tr>
+<td>line 10</td>
+<td>11.3</td>
+<td>112</td>
+<td>68%</td>
+<td>41%</td>
+<td>5.1</td>
+<td>2.0</td>
+<td>300</td>
+</tr>
+<tr>
+<td>width 0.7</td>
+<td>9.1</td>
+<td>132</td>
+<td>74%</td>
+<td>49%</td>
+<td>5.2</td>
+<td>1.3</td>
+<td>300</td>
+</tr>
+<tr>
+<td>width 1.3</td>
+<td>7.2</td>
+<td>132</td>
+<td>74%</td>
+<td>52%</td>
+<td>5.1</td>
+<td>1.2</td>
+<td>300</td>
+</tr>
+<tr>
+<td>risk 0</td>
+<td>7.0</td>
+<td>129</td>
+<td>78%</td>
+<td>55%</td>
+<td>4.8</td>
+<td>0.0</td>
+<td>300</td>
+</tr>
+<tr>
+<td>risk 2</td>
+<td>6.8</td>
+<td>143</td>
+<td>70%</td>
+<td>47%</td>
+<td>5.6</td>
+<td>1.7</td>
+<td>300</td>
+</tr>
+<tr>
+<td>shoot 0.5</td>
+<td>8.2</td>
+<td>129</td>
+<td>73%</td>
+<td>50%</td>
+<td>5.4</td>
+<td>1.2</td>
+<td>275</td>
+</tr>
+<tr>
+<td>shoot 2</td>
+<td>8.5</td>
+<td>129</td>
+<td>74%</td>
+<td>50%</td>
+<td>5.1</td>
+<td>1.2</td>
+<td>71</td>
+</tr>
+<tr>
+<td>form 4-3-3</td>
+<td>7.8</td>
+<td>127</td>
+<td>74%</td>
+<td>50%</td>
+<td>5.1</td>
+<td>1.1</td>
+<td>300</td>
+</tr>
+<tr>
+<td>form 4-4-2</td>
+<td>8.7</td>
+<td>131</td>
+<td>74%</td>
+<td>50%</td>
+<td>5.2</td>
+<td>1.3</td>
+<td>300</td>
+</tr>
+<tr>
+<td>form 3-5-2</td>
+<td>8.8</td>
+<td>132</td>
+<td>74%</td>
+<td>49%</td>
+<td>5.0</td>
+<td>1.4</td>
+<td>300</td>
+</tr>
+</tbody>
+</table>
+<p>The clubs that play in the three <code>form</code> rows are not the same: the team that changes is always a club that does not have this form already.</p>
+<p>No number was tuned after the table.</p>
+<ul>
+<li><strong>No measurable effect:</strong> <code>shoot</code> at both ends. The value 2 changed 71 of 300 matches, and 0.5 changed 275. It multiplies the shot only in the decision of the player with the ball. Headers and volleys do not read it.</li>
+<li><strong>Stamina only:</strong> <code>width 0.7</code>, and the forms 4-3-3 and 4-4-2.</li>
+<li><strong>Looks broken:</strong> <code>press 0</code>. The team makes 0.0 fouls because it never tackles, and it gets 11.39 more shots against it.</li>
+<li><strong>Unusual, but there is play:</strong> <code>risk 0</code> gives 0.0 offsides. With <code>line 10</code> the team has the ball 41% of the time. Passes continue in every row (112 to 143 a match).</li>
+</ul>
+<h2 id="not-covered">Not covered</h2>
+<ul>
+<li>There are no new Blood tests (31, as before). The 21 new parts are in <code>judge/tactics.mjs</code>.</li>
+<li>The native program was compared only without tactics.</li>
+<li>The table has only dry matches at one level of difficulty (Professional).</li>
+<li>Equality of a fork was shown only for computer matches that can end with a draw.</li>
+</ul>
+<h2 id="deviations-and-choices">Deviations and choices</h2>
+<ul>
+<li><code>fb_tactic</code> with a team number above 1 stops with a trap. <code>fb_swap</code> returns 0 for wrong numbers.</li>
+<li>NaN in <code>fb_tactic</code> becomes the default value, because it has no nearest limit.</li>
+<li>A fork of a shoot-out is a match that ended with a draw. A fork of a must-win match has no shoot-out.</li>
+<li><code>Unsafe</code> is in two places: <code>fb_init</code> and <code>fb_fork</code>. Both write to memory that nobody has filled.</li>
+<li><code>Match</code> is 18,928 bytes (it was 18,848). The field <code>club</code> is gone, because the tactic holds the formation.</li>
+</ul>
+<h2 id="mistakes">Mistakes</h2>
+<p>The full list of both steps is in <code>mistakes-port.md</code>. In step 2:</p>
+<ul>
+<li><strong>Found by the compiler:</strong> 2 (<code>.min</code> does not exist on <code>u64</code>; <code>view</code> in the wrong place).</li>
+<li><strong>Found by a judge or a trap:</strong> 0.</li>
+<li><strong>Not about Blood:</strong> the first <code>judge/tactics.mjs</code> missed a planted fork that keeps its user; one wrong expectation in <code>check.sh</code>; two wrong guesses about speed.</li>
+</ul>
+<h2 id="temporary-files-not-deleted">Temporary files, not deleted</h2>
+<ul>
+<li>In WSL, in <code>~/football/</code>: <code>probe</code>, <code>mut</code>, <code>prof</code>, <code>many.wasm</code>, <code>base.wasm</code>, <code>t.wasm</code>, <code>dbg.mjs</code>, <code>det.mjs</code>, <code>perf.mjs</code>, <code>mem.mjs</code>, <code>speed.mjs</code>, <code>profsum.mjs</code>.</li>
+<li>In the WSL copy, in <code>out/</code>: <code>f.wasm</code>, <code>o.wasm</code>, <code>sym.wasm</code>.</li>
+<li>The folder <code>12</code> in the scratchpad of the session.</li>
+</ul>
+<h2 id="open-decision-must-a-team-with-press-below-1-still-tackle">Open decision: must a team with <code>press</code> below 1 still tackle?</h2>
+<p>Now the chance of a tackle is multiplied by <code>press</code>, so 0 means no tackles. The SPEC asks for more tackles above 1. It does not ask for fewer below 1.</p>
+<ol>
+<li><strong>Normal chance of a tackle below 1 (recommended).</strong> This is closer to the text of the SPEC. The team still waits, because of the other <code>press</code> rules: only the nearest player goes, and later. It is a change of one line. Then <code>check.sh</code> and the table must run again. How much of the -3.00 goals this removes is not known.</li>
+<li><strong>Keep it as it is.</strong> No work. <code>press 0</code> stays a tactic that loses 3.00 goals a match against the default, with no tackles.</li>
+</ol>
+<p>The code is as in option 2 until there is a decision.</p>
+<footer>Made from <a href="report-tactics.md"><code>report-tactics.md</code></a>.</footer>
+</main>
+</body>
+</html>

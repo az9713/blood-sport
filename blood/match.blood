@@ -1,0 +1,1696 @@
+/// The match: players, ball control, rules, set pieces. The decisions are in ai.blood.
+/// A match is flat data without pointers. A player is a number: team * 11 + place, and place 0 is
+/// the goalkeeper.
+namespace football
+
+/// "Nobody", also "no team" and "no athlete". As an index it traps.
+pub const NO: u64 = 255
+/// "No angle".
+pub const NIL: f64 = -99.0
+
+pub const BOX: f64 = 16.5
+pub const BOX_W: f64 = 20.16
+pub const CIRCLE: f64 = 9.15
+pub const SPOT: f64 = 11.0
+const HALF_TIME: f64 = 2700.0
+
+@derive(Copy, Eq, std.EnumTag)
+@repr(u8)
+pub enum State { Dead, Play, Goal, Pwait, Half, Full }
+
+@derive(Copy, Eq, std.EnumTag)
+@repr(u8)
+pub enum Act { None, Pass, Shot, Cross, Header, Volley, Bicycle, Slide, Tackle, Throwin, Tumble, Stumble, Catch, DiveHigh, DiveLow, Card, Cheer, Backflip, Throw }
+
+/// `Shoot` is a quirk of the original: the shoot button with a tapped team-mate plays a lob.
+@derive(Copy, Eq, std.EnumTag)
+@repr(u8)
+pub enum Kind { None, Pass, Through, Lob, Cross, Long, Shot, Clear, Throwin, Gkthrow, Shoot }
+
+@derive(Copy, Eq, std.EnumTag)
+@repr(u8)
+pub enum Job { None, Ball, Cover, Press, Rush }
+
+@derive(Copy, Eq, std.EnumTag)
+@repr(u8)
+pub enum Restart { Kickoff, Goalkick, Penalty, Corner, Freekick, Throwin }
+
+@derive(Copy, Eq, std.EnumTag)
+@repr(u8)
+pub enum Why { Start, Foul, Penalty, Offside, Half, Full }
+
+@derive(Copy, Eq, std.EnumTag)
+@repr(u8)
+pub enum Card { Yellow, Second, Red, None }
+
+@derive(Copy, Eq, std.EnumTag)
+@repr(u8)
+pub enum Ev { Pass, Kick, Shot, Head, Bounce, Block, Tackle, Post, Net, Save, Miss, Goal, Whistle, Offside, Foul, Card, Restart, Added, Half, Shootout, Pen, Sub, Full, Advantage, Trap, Switch, Ready }
+
+/// One event for the page. The border says what q, a, b and c mean for each kind.
+@derive(Copy)
+@repr(C)
+pub struct Event {
+    pub kind: Ev = .Pass
+    pub p: u64 = NO
+    pub q: u64 = NO
+    pub a: f64 = 0.0
+    pub b: f64 = 0.0
+    pub c: f64 = 0.0
+}
+
+const EVENTS: u64 = 64
+
+/// The events that wait. When it is full, new events are lost.
+@derive(Copy)
+@repr(C)
+pub struct Events {
+    pub n: u64 = 0
+    pub at: [Event; 64] = [Event {}; 64]
+}
+
+pub fn Events.push(mut l: Events, e: Event) {
+    if l.n < EVENTS {
+        l.at[l.n] = e
+        l.n += 1
+    }
+}
+
+/// How a kick is meant: to a team-mate, or to the point (x, y, z).
+@derive(Copy)
+@repr(C)
+pub struct Kick {
+    pub mate: u64 = NO
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+    pub speed: f64 = 25.0
+    pub curl: f64 = 0.0
+    pub err: f64 = 1.0
+    pub pen: bool = false
+}
+
+/// What a player's body does.
+@derive(Copy)
+@repr(C)
+pub struct Action {
+    pub n: Act = .None
+    pub kind: Kind = .None
+    pub done: bool = false
+    pub mirror: bool = false
+    /// The hand of the keeper met the ball.
+    pub met: bool = false
+    pub t: f64 = 0.0
+    pub face: f64 = NIL
+    /// The speed of a dive.
+    pub v: f64 = 0.0
+    pub kick: Kick = Kick {}
+}
+
+/// Seconds of an action: total, until contact, and with busy legs.
+@derive(Copy)
+struct Times { all: f64, contact: f64, busy: f64 }
+
+const TIMES: [Times; 19] = [
+    Times { all: 0.0, contact: 0.0, busy: 0.0 }
+    Times { all: 0.75, contact: 0.14, busy: 0.32 }
+    Times { all: 1.0, contact: 0.24, busy: 0.55 }
+    Times { all: 0.95, contact: 0.22, busy: 0.5 }
+    Times { all: 0.95, contact: 0.3, busy: 0.8 }
+    Times { all: 1.0, contact: 0.28, busy: 0.8 }
+    Times { all: 2.3, contact: 0.42, busy: 2.2 }
+    Times { all: 1.6, contact: 0.12, busy: 1.45 }
+    Times { all: 0.7, contact: 0.13, busy: 0.45 }
+    Times { all: 1.1, contact: 0.5, busy: 0.9 }
+    Times { all: 2.4, contact: 9.0, busy: 2.3 }
+    Times { all: 0.9, contact: 9.0, busy: 0.6 }
+    Times { all: 0.8, contact: 0.15, busy: 0.5 }
+    Times { all: 2.1, contact: 0.1, busy: 2.0 }
+    Times { all: 2.1, contact: 0.1, busy: 1.9 }
+    Times { all: 1.9, contact: 9.0, busy: 1.9 }
+    Times { all: 4.0, contact: 9.0, busy: 0.0 }
+    Times { all: 1.35, contact: 9.0, busy: 1.35 }
+    Times { all: 0.9, contact: 0.3, busy: 0.7 }
+]
+
+pub fn Act.times(a: Act) -> Times { TIMES[a.tag()] }
+
+/// The four buttons that kick.
+@derive(Copy, Eq, std.EnumTag)
+@repr(u8)
+pub enum Button { Pass, Through, Lob, Shoot }
+
+const BUTTONS: [Button; 4] = [.Pass, .Through, .Lob, .Shoot]
+pub const PRESS_PASS: u32 = 1
+pub const PRESS_SHOOT: u32 = 2
+pub const PRESS_SLIDE: u32 = 4
+pub const PRESS_TACKLE: u32 = 8
+pub const PRESS_LOB: u32 = 16
+pub const PRESS_SWITCH: u32 = 32
+
+/// The input of the user for one step. `rel` holds for each button how long it was down, if it was
+/// released now, or -1.
+@derive(Copy)
+pub struct Input {
+    pub mx: f64 = 0.0
+    pub mz: f64 = 0.0
+    pub sprint: bool = false
+    pub jockey: bool = false
+    pub press: u32 = 0
+    pub rel: [f64; 4] = [-1.0; 4]
+    pub to: u64 = NO
+}
+
+/// A kick that the user asked for too early.
+@derive(Copy)
+@repr(C)
+pub struct Wish {
+    pub on: bool = false
+    pub button: Button = .Pass
+    pub held: f64 = 0.0
+    pub dx: f64 = NIL
+    pub dz: f64 = NIL
+    pub to: u64 = NO
+    pub at: f64 = 0.0
+}
+
+/// The direction of the stick of the user.
+@derive(Copy)
+@repr(C)
+pub struct Stick {
+    pub on: bool = false
+    pub sprint: bool = false
+    pub x: f64 = 0.0
+    pub z: f64 = 0.0
+}
+
+/// A point that may be absent. `t` is a time or a safety value.
+@derive(Copy)
+@repr(C)
+pub struct Spot {
+    pub on: bool = false
+    pub x: f64 = 0.0
+    pub z: f64 = 0.0
+    pub t: f64 = 0.0
+}
+
+@derive(Copy)
+@repr(C)
+pub struct Player {
+    pub man: u64 = NO
+    pub x: f64 = 0.0
+    pub z: f64 = 0.0
+    pub vx: f64 = 0.0
+    pub vz: f64 = 0.0
+    pub h: f64 = 0.0
+    pub sta: f64 = 1.0
+    pub yellow: u64 = 0
+    pub out: bool = false
+    pub off: bool = false
+    pub job: Job = .None
+    pub act: Action = Action {}
+    /// Where the player wants to go, how fast, and where to look.
+    pub tx: f64 = 0.0
+    pub tz: f64 = 0.0
+    pub sp: f64 = 5.0
+    pub face: f64 = NIL
+    pub think: f64 = 0.0
+    pub run: f64 = 0.0
+    /// Seconds with the ball.
+    pub own: f64 = 0.0
+    pub err: f64 = 0.0
+    pub plan: Spot = Spot {}
+    pub hit: Spot = Spot {}
+    pub mark: u64 = NO
+    /// The free place that the player found near the place in the formation.
+    pub sx: f64 = 0.0
+    pub sz: f64 = 0.0
+    pub guess: f64 = 0.0
+    pub input: Stick = Stick {}
+    pub aim_h: f64 = NIL
+    pub wish: Wish = Wish {}
+}
+
+@derive(Copy)
+@repr(C)
+pub struct Shot {
+    pub on: bool = false
+    pub t: u64 = 0
+    pub p: u64 = 0
+    pub at: f64 = 0.0
+    pub xg: f64 = 0.0
+    /// Where the shot crosses the goal line. It can be infinite or NaN.
+    pub z: f64 = 0.0
+    pub x: f64 = 0.0
+}
+
+/// The last shot that a keeper touched.
+@derive(Copy)
+@repr(C)
+pub struct Parry {
+    pub on: bool = false
+    pub shot: Shot = Shot {}
+    pub k: u64 = NO
+    pub at: f64 = 0.0
+}
+
+/// A foul that waits for the advantage.
+@derive(Copy)
+@repr(C)
+pub struct Advantage {
+    pub on: bool = false
+    pub until: f64 = 0.0
+    pub p: u64 = NO
+    pub o: u64 = NO
+    pub x: f64 = 0.0
+    pub z: f64 = 0.0
+}
+
+@derive(Copy)
+@repr(C)
+pub struct SetPiece {
+    pub on: bool = false
+    pub kind: Restart = .Kickoff
+    pub set: bool = false
+    pub ready: bool = false
+    pub told: bool = false
+    pub t: u64 = 0
+    pub x: f64 = 0.0
+    pub z: f64 = 0.0
+    pub at: f64 = 0.0
+    pub taker: u64 = 0
+    pub min: f64 = 0.0
+    pub ready_at: f64 = 0.0
+    pub early: Wish = Wish {}
+}
+
+@derive(Copy)
+@repr(C)
+pub struct Shootout {
+    pub on: bool = false
+    pub n: [u64; 2] = [0; 2]
+    pub s: [u64; 2] = [0; 2]
+    pub turn: u64 = 0
+    /// The time of the first step of this penalty, or -1.
+    pub from_t: f64 = -1.0
+}
+
+@derive(Copy)
+@repr(C)
+pub struct Stats {
+    pub shots: u64 = 0
+    pub on: u64 = 0
+    pub pass: u64 = 0
+    pub done: u64 = 0
+    pub corners: u64 = 0
+    pub fouls: u64 = 0
+    pub offs: u64 = 0
+    pub yellow: u64 = 0
+    pub red: u64 = 0
+    /// One less for a goal off the keeper.
+    pub saves: i64 = 0
+    pub poss: f64 = 0.0
+    pub xg: f64 = 0.0
+    pub throws: u64 = 0
+    pub tackles: u64 = 0
+}
+
+@derive(Copy)
+@repr(C)
+pub struct Referee {
+    pub x: f64 = 0.0
+    pub z: f64 = 8.0
+    pub vx: f64 = 0.0
+    pub vz: f64 = 0.0
+    pub h: f64 = 0.0
+    pub card: Card = .None
+    pub card_t: f64 = 0.0
+    /// The player who gets the card.
+    pub at: u64 = NO
+}
+
+const SAMPLES: u64 = 34
+
+/// `Copy`, because `fb_init` can only write such a type to a raw address.
+@derive(Copy)
+@repr(C)
+pub struct Match {
+    pub tactic: [Tactic; 2]
+    // Fixed at the start.
+    pub half_len: f64 = 240.0
+    pub diff: f64 = 1.0
+    pub human: u64 = NO
+    pub must_win: bool = false
+    pub auto_switch: bool = false
+    pub wet: f64 = 0.0
+    pub kick1: u64 = 0
+    // The clock and the score.
+    pub rng: Rng
+    pub t: f64 = 0.0
+    pub tick: u64 = 0
+    pub half: u64 = 1
+    pub clock: f64 = 0.0
+    pub added: f64 = 0.0
+    pub state: State = .Dead
+    /// Seconds since the state changed to a wait.
+    pub gt: f64 = 0.0
+    pub score: [u64; 2] = [0; 2]
+    pub dir: [f64; 2] = [1.0, -1.0]
+    // The ball and who has to do with it.
+    pub ball: Ball = Ball {}
+    pub owner: u64 = NO
+    /// The keeper has the ball in the hands.
+    pub hold: bool = false
+    pub last: u64 = NO
+    pub target: u64 = NO
+    pub no_touch: u64 = NO
+    pub no_touch_until: f64 = 0.0
+    /// The team that may not take the ball with the hands, or NO.
+    pub backpass: u64 = NO
+    /// The team that has a pass on the way, or NO.
+    pub passing: u64 = NO
+    pub lead: Spot = Spot {}
+    pub shot: Shot = Shot {}
+    pub parry: Parry = Parry {}
+    pub adv: Advantage = Advantage {}
+    pub rs: SetPiece = SetPiece {}
+    pub pens: Shootout = Shootout {}
+    pub scorer: u64 = NO
+    pub goal_t: u64 = 0
+    // The user.
+    pub ctrl: u64 = NO
+    pub lock: f64 = 0.0
+    pub stick: f64 = NIL
+    pub jockey: bool = false
+    // What the teams know, ten times a second.
+    pub line: [f64; 2] = [0.0; 2]
+    pub has_path: bool = false
+    pub path: [Sample; 34] = [Sample {}; 34]
+    pub all: [Player; 22] = [Player {}; 22]
+    pub referee: Referee = Referee {}
+    pub stats: [Stats; 2] = [Stats {}; 2]
+    pub subs: [u64; 2] = [0; 2]
+    /// All athletes, 18 for each team: 11 players, then the bench.
+    pub men: [Man; 36] = [Man {}; 36]
+    pub benched: [bool; 36] = [false; 36]
+    pub events: Events = Events {}
+}
+
+/// The team of a player. "Nobody" is in no team.
+@inline
+pub fn side(p: u64) -> u64 { p / 11 }
+
+@inline
+pub fn is_keeper(p: u64) -> bool { p % 11 == 0 }
+
+pub fn Match.new(club: [u64; 2], seed: u32) -> Match {
+    let m = Match { tactic: [Tactic.of(club[0]), Tactic.of(club[1])], rng: Rng { s: seed } }
+    m.kick1 = if m.rnd() < 0.5 { 0 } else { 1 }
+    for t in 0..2 {
+        squad(club[t], mut m.rng, mut m.men[t * 18..t * 18 + 18])
+        for i in 0..18 { m.benched[t * 18 + i] = i >= 11 }
+        for i in 0..11 {
+            let think = m.rnd() * 0.3
+            m.all[t * 11 + i] = Player { man: t * 18 + i, think, err: m.rnd() }
+        }
+    }
+    m
+}
+
+/// Sets the tactic of team `t`. The players keep their numbers and take the roles of the formation.
+pub fn Match.set_tactic(mut m: Match, t: u64, x: Tactic) {
+    m.tactic[t] = x.limited()
+    for i in 0..11 { m.men[m.all[t * 11 + i].man].role = place_of(m.tactic[t].form, i).role }
+}
+
+/// The computer plays the rest of the match for both teams: no user, no shoot-out.
+pub fn Match.leave_to_computer(mut m: Match) {
+    // A shoot-out follows the end of the normal match.
+    if m.pens.on { m.state = .Full }
+    m.pens = Shootout {}
+    m.must_win = false
+    m.human = NO
+    m.ctrl = NO
+    m.stick = NIL
+    for p in mut m.all {
+        p.input = Stick {}
+        p.wish = Wish {}
+        p.aim_h = NIL
+    }
+}
+
+/// Puts the players on their places for the first kick-off.
+pub fn Match.begin(mut m: Match) {
+    m.restart(.Kickoff, m.kick1, 0.0, 0.0)
+    m.place()
+}
+
+// ---- small helpers
+
+@inline
+pub fn Match.rnd(mut m: Match) -> f64 { m.rng.next() }
+
+/// Three random numbers: -1 to 1, most often near 0.
+priv fn Match.spread(mut m: Match) -> f64 { (m.rnd() + m.rnd() + m.rnd() - 1.5) / 1.5 }
+
+@inline
+pub fn Match.man(m: Match, p: u64) -> view Man { m.men[m.all[p].man] }
+
+pub fn Match.role(m: Match, p: u64) -> Role { m.men[m.all[p].man].role }
+
+pub fn Match.tell(mut m: Match, e: Event) { m.events.push(e) }
+
+/// The distance up the pitch; the own goal is at -52.5.
+@inline
+pub fn Match.af(m: Match, p: u64) -> f64 { m.all[p].x * m.dir[side(p)] }
+
+/// The distance between two players.
+@inline
+pub fn Match.dist(m: Match, p: u64, q: u64) -> f64 { hyp(m.all[p].x - m.all[q].x, m.all[p].z - m.all[q].z) }
+
+/// The distance from the ball to a player.
+priv fn Match.ball_to(m: Match, p: u64) -> f64 { hyp(m.ball.x - m.all[p].x, m.ball.z - m.all[p].z) }
+
+pub fn Match.vmax(m: Match, p: u64) -> f64 {
+    let v = (6.7 + (m.man(p).pace - 60.0) * 0.055) * (0.86 + 0.14 * m.all[p].sta)
+    v * if m.is_ai(p) { 0.94 + 0.045 * m.diff - 0.1 * m.ease() } else { 1.0 }
+}
+
+/// How far below "Professional": slower legs, looser marking, heavier touches.
+pub fn Match.ease(m: Match) -> f64 { (0.0f64).maximum(1.0 - m.diff) * 1.5 }
+
+pub fn Match.is_ai(m: Match, p: u64) -> bool { side(p) != m.human }
+
+pub fn Match.busy(m: Match, p: u64) -> bool { m.all[p].act.t < m.all[p].act.n.times().busy }
+
+/// Starts an action that needs no more than its name.
+pub fn Match.start(mut m: Match, p: u64, n: Act) { m.all[p].act = Action { n } }
+
+/// Is (x, z) in the penalty area of team `t`?
+pub fn Match.in_box(m: Match, x: f64, z: f64, t: u64) -> bool { x * m.dir[t] < -(L - BOX) && z.abs() < BOX_W }
+
+/// 0: free. 1: an opponent is at the feet.
+pub fn Match.pressure(m: Match, p: u64) -> f64 {
+    let near: f64 = 9.0
+    let t = 1 - side(p)
+    for o in t * 11..t * 11 + 11 {
+        if !m.all[o].out { near = near.minimum(m.dist(o, p)) }
+    }
+    clamp((3.2 - near) / 3.0, 0.0, 1.0)
+}
+
+priv fn Match.rate(m: Match) -> f64 { HALF_TIME / m.half_len }
+
+/// The team that touched the ball last; team 0 before the first touch.
+pub fn Match.last_side(m: Match) -> u64 { if m.last == NO { 0 } else { side(m.last) } }
+
+priv fn Match.clear_off(mut m: Match) {
+    for p in mut m.all { p.off = false }
+}
+
+// ---- offside: judged at the moment the ball is played (Law 11)
+
+/// The offside line for team `t`: the second-last opponent, the ball or the half-way line.
+pub fn Match.off_line(m: Match, t: u64) -> f64 {
+    let d = m.dir[t]
+    let first: f64 = -std.f64.INFINITY
+    let second: f64 = -std.f64.INFINITY
+    let n: u64 = 0
+    for o in (1 - t) * 11..(1 - t) * 11 + 11 {
+        if m.all[o].out { continue }
+        let x = m.all[o].x * d
+        n += 1
+        if x > first {
+            second = first
+            first = x
+        } else if x > second { second = x }
+    }
+    if n < 2 { second = L }
+    second.maximum(m.ball.x * d).maximum(0.0)
+}
+
+pub fn Match.is_off(m: Match, p: u64, line: f64) -> bool { m.af(p) > line + 0.05 }
+
+/// Notes who is offside when `by` plays the ball.
+pub fn Match.snap_off(mut m: Match, by: u64, exempt: bool) {
+    m.clear_off()
+    if exempt { return }
+    let t = side(by)
+    let line = m.off_line(t)
+    for p in t * 11..t * 11 + 11 {
+        if !m.all[p].out && p != by && m.is_off(p, line) { m.all[p].off = true }
+    }
+}
+
+// ---- main step
+
+pub fn Match.step(mut m: Match, input: Input) {
+    m.t += DT
+    m.tick += 1
+    if m.state is .Full { return }
+    for p in mut m.all {
+        if p.act.n is .None { continue }
+        p.act.t += DT
+        if p.act.t > p.act.n.times().all { p.act = Action {} }
+    }
+    if !(m.referee.card is .None) {
+        m.referee.card_t += DT
+        if m.referee.card_t > 1.9 {
+            m.referee.card = .None
+            m.referee.card_t = 0.0
+        }
+    }
+    if m.state is .Play { m.clock += DT * m.rate() }
+    if m.tick % 6 == 0 { m.think_teams() }
+    if m.human != NO { m.control(input) }
+    m.think_players()
+    m.move_players()
+    m.do_actions()
+    if m.owner != NO { m.dribble() } else { m.ball.step_live(m.wet, mut m.events) }
+    if m.state is .Play {
+        if m.owner == NO { m.touch() }
+        m.keeper_plane()
+        m.lines()
+        m.stats[if m.owner != NO { side(m.owner) } else { m.last_side() }].poss += DT
+        if m.adv.on { m.advantage() }
+        m.periods()
+    } else { m.wait() }
+    m.move_referee()
+}
+
+// ---- movement: limited acceleration, limited turning, no overlap
+
+priv fn Match.move_players(mut m: Match) {
+    let rate = m.rate()
+    for i in 0..22 {
+        let vmax = m.vmax(i)
+        let busy = m.busy(i)
+        m.all[i].drive(m.owner == i, busy, vmax, rate)
+    }
+    for i in 0..22 {
+        if m.all[i].out { continue }
+        for j in i + 1..22 {
+            if m.all[j].out { continue }
+            let dx = m.all[j].x - m.all[i].x
+            let dz = m.all[j].z - m.all[i].z
+            // Most pairs are far apart, and two compares cost less than the root.
+            if dx.abs() >= 0.62 || dz.abs() >= 0.62 { continue }
+            let d = hyp(dx, dz)
+            if d < 0.62 && d > 0.0001 {
+                let k = (0.62 - d) / d * 0.5
+                m.all[i].x -= dx * k
+                m.all[i].z -= dz * k
+                m.all[j].x += dx * k
+                m.all[j].z += dz * k
+            }
+        }
+    }
+}
+
+/// Moves one player for one step.
+priv fn Player.drive(mut p: Player, own: bool, busy: bool, vmax: f64, rate: f64) {
+    if p.out {
+        if p.z.abs() < W + 4.0 { p.z += 2.2 * DT * if p.z < 0.0 { -1.0 } else { 1.0 } }
+        return
+    }
+    let dx = p.tx - p.x
+    let dz = p.tz - p.z
+    let d = hyp(dx, dz)
+    let sp = p.sp.minimum(vmax).minimum(d * 3.0)
+    let a: f64 = if own { 9.5 } else { 11.5 }
+    if busy {
+        match p.act.n {
+            .Slide => {
+                let k = if p.act.t < 0.55 { 7.6 * (1.0 - p.act.t * 0.9) } else { 0.0 }
+                p.vx = p.h.cos() * k
+                p.vz = p.h.sin() * k
+                p.x += p.vx * DT
+                p.z += p.vz * DT
+                return
+            }
+            .DiveHigh | .DiveLow => {
+                let k: f64 = if p.act.t < 0.55 { 1.0 } else if p.act.t < 0.8 { 0.35 } else { 0.0 }
+                p.vx = 0.0
+                p.vz = p.act.v * k
+                p.z += p.vz * DT
+                return
+            }
+            .Tumble | .Stumble | .Throwin | .Bicycle | .Catch | .Card => { sp *= 0.0 }
+            _ => { sp *= 0.45 }
+        }
+        a = 7.0
+    }
+    let ex = if d > 0.02 { dx / d * sp } else { 0.0 } - p.vx
+    let ez = if d > 0.02 { dz / d * sp } else { 0.0 } - p.vz
+    let e = hyp(ex, ez)
+    let q = e.minimum(a * DT)
+    if e > 0.000001 {
+        p.vx += ex / e * q
+        p.vz += ez / e * q
+    }
+    p.x += p.vx * DT
+    p.z += p.vz * DT
+    let s = hyp(p.vx, p.vz)
+    let tire: f64 = if s > 6.3 { 0.000021 } else if s > 3.0 { 0.000006 } else { -0.00001 }
+    p.sta = clamp(p.sta - tire * rate / 10.0, 0.3, 1.0)
+    let want = if p.act.face != NIL { p.act.face } else if p.face != NIL && s < 5.2 { p.face } else if s > 0.5 { p.vz.atan2(p.vx) } else if p.face != NIL { p.face } else { p.h }
+    let turn = if own { 7.5 } else { 10.0 } * DT
+    p.h = wrap(p.h + clamp(wrap(want - p.h), -turn, turn))
+}
+
+// ---- the ball at a player's feet: pushed ahead in touches, never welded
+
+priv fn Match.dribble(mut m: Match) {
+    let i = m.owner
+    m.all[i].own += DT
+    let p = m.all[i]
+    let b = m.ball
+    let ahead: f64 = 0.34
+    let ty: f64 = 1.22
+    if !m.hold {
+        let s = hyp(p.vx, p.vz)
+        let touch = 0.5 + 0.5 * (p.own * (4.5 + s * 0.7)).cos()
+        ahead = 0.42 + s * 0.035 + touch * s * (0.045 + (100.0 - m.man(i).touch) * 0.0012)
+        ty = R
+    }
+    let tx = p.x + p.h.cos() * ahead
+    let tz = p.z + p.h.sin() * ahead
+    let f = (1.0f64).minimum(DT * if m.hold { 14.0 } else { 11.0 })
+    let ox = b.x
+    let oz = b.z
+    b.x += (tx - b.x) * f + p.vx * DT * (1.0 - f)
+    b.z += (tz - b.z) * f + p.vz * DT * (1.0 - f)
+    b.y += (ty - b.y) * (1.0f64).minimum(DT * 14.0)
+    b.vx = (b.x - ox) / DT
+    b.vz = (b.z - oz) / DT
+    b.vy = 0.0
+    b.wx = b.vz / R
+    b.wz = -b.vx / R
+    b.wy = 0.0
+    m.ball = b
+    if !m.hold && m.ball_to(i) > 1.7 { m.release() }
+}
+
+pub fn Match.release(mut m: Match) {
+    m.owner = NO
+    m.hold = false
+}
+
+/// Player `p` gets the ball.
+pub fn Match.gain(mut m: Match, p: u64, hands: bool) {
+    let prev = m.last
+    if m.all[p].off {
+        m.offside(p)
+        return
+    }
+    let t = side(p)
+    if prev != NO && side(prev) == m.passing && t == side(prev) && p != prev { m.stats[t].done += 1 }
+    m.passing = NO
+    m.owner = p
+    m.hold = hands
+    m.last = p
+    m.all[p].own = 0.0
+    m.target = NO
+    m.shot = Shot {}
+    m.clear_off()
+    m.all[p].think = 0.12 + m.rnd() * 0.2
+    if m.human == t && !is_keeper(p) { m.ctrl = p }
+    m.tell(Event { kind: .Trap, p })
+    let w = m.all[p].wish
+    if w.on && m.t - w.at < 0.7 {
+        m.all[p].wish.on = false
+        m.human_kick(p, w)
+    }
+}
+
+// ---- loose ball: who can trap, block or be hit by it
+
+pub fn Match.touch(mut m: Match) {
+    let b = m.ball
+    let v = b.speed()
+    // They go for the ball: flag up.
+    if m.target != NO && m.all[m.target].off && m.t > m.no_touch_until {
+        m.offside(m.target)
+        return
+    }
+    let p = NO
+    let bd: f64 = 9.0
+    for i in 0..22 {
+        if m.all[i].out || m.no_touch == i && m.t < m.no_touch_until { continue }
+        if m.all[i].act.n is .Slide | .Tumble | .Stumble | .DiveHigh | .DiveLow | .Header | .Volley | .Bicycle { continue }
+        let d = m.ball_to(i)
+        if d < if i == m.target { 1.0 } else { 0.8 } && b.y < 1.45 && d < bd {
+            p = i
+            bd = d
+        }
+    }
+    if p == NO { return }
+    let t = side(p)
+    let rel = hyp3(b.vx - m.all[p].vx, b.vz - m.all[p].vz, b.vy)
+    if is_keeper(p) && m.in_box(b.x, b.z, t) && m.backpass != t {
+        if m.shot.on && m.shot.t != t {
+            m.save(p, v)
+            return
+        }
+        if rel < 24.0 {
+            m.start(p, .Catch)
+            m.gain(p, true)
+            return
+        }
+    }
+    if m.all[p].off {
+        m.offside(p)
+        return
+    }
+    let skill = 8.0 + m.man(p).touch * 0.13 + if p == m.target { 5.0 } else { 0.0 } - if m.is_ai(p) { (1.0 - m.diff) * 2.0 + m.ease() * 5.0 } else { 0.0 }
+    if rel < skill && b.y < 1.25 {
+        m.gain(p, false)
+        return
+    }
+    // Too quick to control: it hits the body and drops.
+    if bd > 0.5 { return }
+    let nx = (b.x - m.all[p].x) / or_one(bd)
+    let nz = (b.z - m.all[p].z) / or_one(bd)
+    let vn = b.vx * nx + b.vz * nz
+    if vn >= 0.0 { return }
+    m.ball.vx = (b.vx - 1.5 * vn * nx) * 0.55
+    m.ball.vz = (b.vz - 1.5 * vn * nz) * 0.55
+    m.ball.vy = b.vy.abs() * 0.3 + m.rnd() * 2.0
+    m.last = p
+    m.leave(p, 0.25)
+    m.passing = NO
+    m.clear_off()
+    m.tell(Event { kind: .Block, p, a: v })
+}
+
+/// Player `p` may not touch the ball for a moment.
+priv fn Match.leave(mut m: Match, p: u64, time: f64) {
+    m.no_touch = p
+    m.no_touch_until = if p == NO { 0.0 } else { m.t + time }
+}
+
+// ---- kicking
+
+/// Starts the swing. The ball leaves at the contact time.
+pub fn Match.kick(mut m: Match, p: u64, kind: Kind, k: Kick) {
+    let n: Act = match kind {
+        .Shot | .Clear => .Shot
+        .Cross | .Lob | .Long => .Cross
+        .Throwin => .Throwin
+        _ => if !m.hold { .Pass } else if kind is .Gkthrow { .Throw } else { .Cross }
+    }
+    let x = if k.mate != NO { m.all[k.mate].x } else { k.x }
+    let z = if k.mate != NO { m.all[k.mate].z } else { k.z }
+    let face = (z - m.all[p].z).atan2(x - m.all[p].x)
+    m.all[p].act = Action { n, kind, kick: k, face, mirror: m.man(p).left }
+}
+
+/// Where and how a pass goes.
+@derive(Copy)
+struct Aim { x: f64, z: f64, time: f64, v: f64 }
+
+/// Leads the pass to where the team-mate will be.
+priv fn Match.aim_pass(m: Match, p: u64, mate: u64, kind: Kind) -> Aim {
+    let q = m.all[mate]
+    let through = kind is .Through
+    let a = Aim { x: q.x, z: q.z, time: 1.0, v: 10.0 }
+    for _ in 0..4 {
+        let d = hyp(a.x - m.ball.x, a.z - m.ball.z)
+        if kind is .Pass | .Through {
+            let g = ground_speed(d, if through { 5.0 } else { 6.5 })
+            a.v = g.0
+            a.time = g.1
+        } else { a.time = 0.55 + d * 0.034 }
+        let lx = if through { m.dir[side(p)] * (3.0 + a.time * 3.4) } else { 0.0 }
+        let inside = if lx != 0.0 { -sign(q.z) * (2.0f64).minimum(q.z.abs() * 0.1) } else { 0.0 }
+        a.x = clamp(q.x + q.vx * 0.85 * a.time + lx, -L + 1.0, L - 1.5)
+        a.z = clamp(q.z + q.vz * 0.85 * a.time + inside, -W + 0.8, W - 0.8)
+    }
+    a
+}
+
+/// Turns the ball's direction by the angle `s`.
+priv fn Ball.turn(mut b: Ball, s: f64) {
+    let c = s.cos()
+    let n = s.sin()
+    let x = b.vx
+    b.vx = x * c - b.vz * n
+    b.vz = x * n + b.vz * c
+}
+
+/// The moment of contact.
+priv fn Match.strike(mut m: Match, p: u64) {
+    let kind = m.all[p].act.kind
+    let k = m.all[p].act.kick
+    let t = side(p)
+    let d = m.dir[t]
+    let pr = m.pressure(p)
+    let free = !(m.state is .Play)
+    if kind is .Throwin || m.hold {
+        m.ball.x = m.all[p].x + m.all[p].h.cos() * 0.35
+        m.ball.z = m.all[p].z + m.all[p].h.sin() * 0.35
+        m.ball.y = if kind is .Throwin { 2.05 } else { 1.0 }
+    }
+    m.release()
+    m.last = p
+    m.leave(p, 0.45)
+    m.backpass = NO
+    m.shot = Shot {}
+    m.passing = NO
+    m.snap_off(p, kind is .Throwin || free && m.rs.on && m.rs.kind is .Goalkick | .Corner)
+    let ai = if m.is_ai(p) { (2.0 - m.diff) * 0.012 + m.ease() * 0.05 } else { 0.0 }
+    match kind {
+        .Shot => {
+            let dist = hyp(k.x - m.ball.x, k.z - m.ball.z)
+            m.ball.aim(k.x, k.y, k.z, dist / k.speed * 1.1, k.curl, m.wet)
+            let e = if k.pen { 0.012 } else { 0.048 + (100.0 - m.man(p).shot) * 0.0026 + pr * 0.05 + ai } * k.err
+            let turn = m.spread() * e * 2.3
+            m.ball.turn(turn)
+            m.ball.vy += m.spread() * e * k.speed * 1.25
+            let xg = if k.pen { 0.76 } else { m.xg(p, m.ball.x, m.ball.z) }
+            m.note_shot(p, xg, m.ball.z + m.ball.vz * (k.x - m.ball.x) / m.ball.vx)
+            m.tell(Event { kind: .Shot, p, a: k.speed, b: xg })
+        }
+        .Clear => {
+            let x = clamp(m.all[p].x + d * 38.0, -L + 4.0, L - 4.0)
+            let z = clamp(m.all[p].z + m.spread() * 14.0 + side_of(m.all[p].z) * 8.0, -W + 2.0, W - 2.0)
+            m.ball.aim(x, R, z, 2.2, 0.0, m.wet)
+            m.tell(Event { kind: .Kick, p, a: 22.0 })
+        }
+        _ => m.strike_pass(p, kind, k, pr, ai)
+    }
+    if free {
+        m.state = .Play
+        m.rs = SetPiece {}
+    }
+}
+
+/// Counts a shot that crosses the goal line at `z`.
+priv fn Match.note_shot(mut m: Match, p: u64, xg: f64, z: f64) {
+    let t = side(p)
+    m.stats[t].shots += 1
+    m.stats[t].xg += xg
+    m.shot = Shot { on: true, t, p, at: m.t, xg, z, x: m.ball.x }
+}
+
+priv fn Match.strike_pass(mut m: Match, p: u64, kind: Kind, k: Kick, pr: f64, ai: f64) {
+    let t = side(p)
+    let q = k.mate
+    let lob = !(kind is .Pass | .Through)
+    m.stats[t].pass += 1
+    m.passing = t
+    if kind is .Throwin { m.stats[t].throws += 1 }
+    let a = if q != NO { m.aim_pass(p, q, kind) } else {
+        let x = clamp(k.x, -L - 3.0, L + 3.0)
+        let z = clamp(k.z, -W - 6.0, W + 6.0)
+        let d = hyp(x - m.ball.x, z - m.ball.z)
+        let g = ground_speed(d, 6.0)
+        Aim { x, z, v: g.0, time: if lob { 0.55 + d * 0.034 } else { g.1 } }
+    }
+    let e = 0.016 + (100.0 - m.man(p).pass) * 0.0018 + pr * 0.05 + ai
+    let d = hyp(a.x - m.ball.x, a.z - m.ball.z)
+    if kind is .Throwin | .Gkthrow {
+        m.ball.aim(a.x, 0.3, a.z, 0.35 + (26.0f64).minimum(d) * 0.045, 0.0, m.wet)
+    } else if lob {
+        m.ball.aim(a.x, if kind is .Cross { 1.9 } else { R }, a.z, a.time, k.curl, m.wet)
+        let turn = m.spread() * e * 1.8
+        m.ball.turn(turn)
+        m.ball.vy *= 1.0 + m.spread() * e * 2.0
+    } else {
+        let v = (27.0f64).minimum(a.v * (1.0 + m.spread() * 0.08))
+        m.ball.vx = (a.x - m.ball.x) / or_one(d) * v
+        m.ball.vz = (a.z - m.ball.z) / or_one(d) * v
+        m.ball.vy = if v > 14.0 { 0.5 } else { 0.0 }
+        m.ball.y = R.maximum(m.ball.y)
+        let turn = m.spread() * e * 2.4
+        m.ball.turn(turn)
+    }
+    m.target = q
+    m.lead = if q != NO && kind is .Through { Spot { on: true, x: a.x, z: a.z } } else { Spot {} }
+    if q != NO {
+        if m.human == t && !is_keeper(q) { m.ctrl = q }
+        if is_keeper(q) && !(kind is .Throwin) { m.backpass = t }
+    }
+    m.tell(Event { kind: if lob { .Kick } else { .Pass }, p, a: m.ball.speed(), q })
+}
+
+/// A header, a volley or a bicycle kick meets the ball.
+priv fn Match.head_ball(mut m: Match, p: u64, volley: bool) {
+    let t = side(p)
+    let d = m.dir[t]
+    let gx = d * L
+    let was = m.last
+    let attack = m.af(p) > L - if volley { 26.0 } else { 15.0 } && m.ball.z.abs() < 14.0
+    if m.all[p].off {
+        m.offside(p)
+        return
+    }
+    if m.passing != NO && was != NO && side(was) == t { m.stats[t].done += 1 }
+    m.passing = NO
+    m.shot = Shot {}
+    m.last = p
+    m.leave(p, 0.5)
+    m.backpass = NO
+    m.snap_off(p, false)
+    // The original forgets the wet grass here: 0 in place of m.wet.
+    if attack {
+        let dg = hyp(gx - m.ball.x, m.ball.z)
+        let sp = if volley { 23.0 + m.rnd() * 5.0 } else { 13.0 + m.man(p).head * 0.05 }
+        let skill = if volley { m.man(p).shot } else { m.man(p).head }
+        let az = if m.rnd() < 0.5 { -1.0 } else { 1.0 } * (1.4 + m.rnd() * 1.9)
+        let y = 0.4 + m.rnd() * 1.6
+        m.ball.aim(gx, y, az, dg / sp * 1.05, 0.0, 0.0)
+        let e = 0.06 + (100.0 - skill) * 0.003
+        m.ball.vz += (m.rnd() - 0.5) * e * sp * 2.0
+        m.ball.vy += (m.rnd() - 0.5) * e * sp * 1.8
+        let xg = m.xg(p, m.ball.x, m.ball.z) * 0.6
+        m.note_shot(p, xg, m.ball.z + m.ball.vz * (gx - m.ball.x) / or_one(m.ball.vx))
+        m.tell(Event { kind: .Shot, p, a: sp, b: xg, c: if volley { 0.0 } else { 1.0 } })
+    } else {
+        let q = m.head_target(p)
+        if q != NO {
+            m.stats[t].pass += 1
+            m.passing = t
+            m.target = q
+            let o = m.all[q]
+            m.ball.aim(o.x + o.vx * 0.8, 0.4, o.z + o.vz * 0.8, 0.5 + m.dist(p, q) * 0.05, 0.0, 0.0)
+        } else {
+            let x = clamp(m.all[p].x + d * 20.0, -L, L)
+            let z = clamp(m.all[p].z + (m.rnd() - 0.5) * 20.0, -W, W)
+            m.ball.aim(x, R, z, 1.5, 0.0, 0.0)
+        }
+        m.ball.vx += (m.rnd() - 0.5) * 2.0
+        m.ball.vz += (m.rnd() - 0.5) * 2.0
+        m.tell(Event { kind: .Head, p })
+    }
+}
+
+/// Things that happen at an action's contact time.
+priv fn Match.do_actions(mut m: Match) {
+    for p in 0..22 {
+        let n = m.all[p].act.n
+        let at = m.all[p].act.t
+        if n is .None || m.all[p].out || m.all[p].act.done { continue }
+        let c = n.times().contact
+        let b = m.ball
+        if !(m.all[p].act.kind is .None) {
+            if at < c { continue }
+            m.all[p].act.done = true
+            if m.owner == p || !(m.state is .Play) && m.rs.on && m.rs.taker == p {
+                m.strike(p)
+            } else if m.owner == NO && m.ball_to(p) < 1.4 && b.y < 1.3 && m.state is .Play { m.strike(p) }
+            continue
+        }
+        match n {
+            .Header | .Volley | .Bicycle => {
+                if at >= c - 0.08 && at < c + 0.14 && m.owner == NO && m.state is .Play {
+                    let head = n is .Header
+                    let lo = if head { 1.2 } else { 0.35 }
+                    let hi = if head { 2.75 } else { 2.3 }
+                    if m.ball_to(p) < 1.05 && b.y > lo && b.y < hi {
+                        m.all[p].act.done = true
+                        m.head_ball(p, !head)
+                    }
+                }
+            }
+            .Tackle => {
+                if at >= c {
+                    m.all[p].act.done = true
+                    m.challenge(p, 1.35, false)
+                }
+            }
+            .Slide => {
+                if at >= 0.1 && at < 0.7 { m.challenge(p, 1.25, true) }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// A tackle: it wins the ball, misses, or is a foul.
+priv fn Match.challenge(mut m: Match, p: u64, reach: f64, slide: bool) {
+    let o = m.owner
+    let t = side(p)
+    if !(m.state is .Play) || o != NO && (side(o) == t || m.hold) { return }
+    let h = m.all[p].h
+    let ahead = if slide { 0.75 } else { 0.45 }
+    let fx = m.all[p].x + h.cos() * ahead
+    let fz = m.all[p].z + h.sin() * ahead
+    let db = hyp(m.ball.x - fx, m.ball.z - fz)
+    let dm = if o != NO { hyp(m.all[o].x - fx, m.all[o].z - fz) } else { 9.0 }
+    if db > reach && dm > 0.7 { return }
+    m.all[p].act.done = true
+    let behind = o != NO && (h - m.all[o].h).cos() > 0.45
+    let clean = db < reach * 0.75 && m.ball.y < 0.8
+    let win = 0.42 + (m.man(p).tackle - if o != NO { m.man(o).touch } else { 60.0 }) * 0.008 + if slide { 0.12 } else { 0.0 } - if behind { 0.22 } else { 0.0 } + (reach - db) * 0.22
+    if clean && m.rnd() < win {
+        m.stats[t].tackles += 1
+        m.tell(Event { kind: .Tackle, p, a: if slide { 1.0 } else { 0.0 } })
+        m.release()
+        m.last = p
+        m.clear_off()
+        m.passing = NO
+        m.leave(o, 0.5)
+        let edge = m.ball.z.abs() > W - 15.0 && m.rnd() < 0.7
+        let s = if slide { 7.0 + m.rnd() * 5.0 } else { 3.0 + m.rnd() * 3.0 } + if edge { 4.0 } else { 0.0 }
+        let to = if edge { sign(m.ball.z) * PI / 2.0 + (m.rnd() - 0.5) * 1.8 } else { h + (m.rnd() - 0.5) * 1.6 }
+        m.ball.vx = to.cos() * s
+        m.ball.vz = to.sin() * s
+        m.ball.vy = if slide { 1.5 } else { 0.3 }
+        if o != NO && m.rnd() < if slide { 0.55 } else { 0.25 } { m.start(o, if slide { .Tumble } else { .Stumble }) }
+        return
+    }
+    if o != NO && dm < if slide { 1.15 } else { 0.95 } && m.rnd() < if slide { 0.62 } else { 0.2 } + if behind { 0.25 } else { 0.0 } { m.foul(p, o, slide, behind) }
+}
+
+// ---- fouls, cards, advantage
+
+/// Player `p` fouls player `o`.
+pub fn Match.foul(mut m: Match, p: u64, o: u64, slide: bool, behind: bool) {
+    let x = m.all[o].x
+    let z = m.all[o].z
+    let t = side(p)
+    let pen = m.in_box(x, z, t)
+    m.stats[t].fouls += 1
+    let q = m.rnd()
+    let last_man = !pen && m.af(o) > 20.0 && !m.is_covered(o)
+    let card: Card = if slide && behind && q < 0.08 || last_man && q < 0.45 { .Red } else if q < if slide { 0.42 } else if behind { 0.22 } else { 0.07 } { .Yellow } else { .None }
+    m.start(o, if slide || q < 0.5 { .Tumble } else { .Stumble })
+    m.tell(Event { kind: .Foul, p, q: o, a: if pen { 1.0 } else { 0.0 }, b: x, c: z })
+    if !pen && card is .None && !slide && m.af(o) > 0.0 {
+        m.adv = Advantage { on: true, until: m.t + 1.4, p, o, x, z }
+        m.start(o, .Stumble)
+        return
+    }
+    m.whistle_foul(p, o, x, z, pen, card)
+}
+
+/// Is an opponent between attacker `o` and the goal?
+priv fn Match.is_covered(m: Match, o: u64) -> bool {
+    let t = 1 - side(o)
+    for d in t * 11..t * 11 + 11 {
+        if !m.all[d].out && !is_keeper(d) && m.af(o) < -m.af(d) && (m.all[d].z - m.all[o].z).abs() < 14.0 { return true }
+    }
+    false
+}
+
+priv fn Match.advantage(mut m: Match) {
+    let a = m.adv
+    if m.owner != NO && side(m.owner) != side(a.o) {
+        m.whistle_foul(a.p, a.o, a.x, a.z, false, .None)
+    } else if m.t > a.until {
+        m.adv = Advantage {}
+        m.tell(Event { kind: .Advantage, q: side(a.o) })
+    }
+}
+
+priv fn Match.whistle(mut m: Match, why: Why) { m.tell(Event { kind: .Whistle, a: why.tag().to_f64() }) }
+
+pub fn Match.whistle_foul(mut m: Match, p: u64, o: u64, x: f64, z: f64, pen: bool, shown: Card) {
+    m.adv = Advantage {}
+    m.whistle(if pen { .Penalty } else { .Foul })
+    let card = shown
+    if !(card is .None) {
+        if card is .Yellow {
+            m.all[p].yellow += 1
+            if m.all[p].yellow == 2 { card = .Second }
+        }
+        if card is .Yellow { m.stats[side(p)].yellow += 1 } else { m.stats[side(p)].red += 1 }
+        m.tell(Event { kind: .Card, p, a: card.tag().to_f64() })
+        m.referee.card = if card is .Yellow { .Yellow } else { .Red }
+        m.referee.card_t = 0.0
+        m.referee.at = p
+        if !(card is .Yellow) { m.send_off(p) }
+    }
+    let t = side(o)
+    if pen { m.restart(.Penalty, t, m.dir[t] * (L - SPOT), 0.0) } else { m.restart(.Freekick, t, x, z) }
+    if !(card is .None) { m.rs.min = 3.2 }
+}
+
+/// A keeper who is sent off is replaced: the keeper of the bench comes on for a forward.
+pub fn Match.send_off(mut m: Match, p: u64) {
+    m.all[p].out = true
+    let t = side(p)
+    if is_keeper(p) {
+        let k = m.find_bench(t) { r => r is .Gk }
+        let v = m.find_live(t) { q => m.role(q).is_forward() }
+        if k != NO && v != NO {
+            m.all[p].out = false
+            m.all[v].out = true
+            m.swap(p, k)
+        }
+    }
+    if m.ctrl == p { m.ctrl = m.nth_live(t, 5) }
+}
+
+/// Player number `i` of those of team `t` who are on the pitch, or NO.
+priv fn Match.nth_live(m: Match, t: u64, i: u64) -> u64 {
+    let n: u64 = 0
+    for p in t * 11..t * 11 + 11 {
+        if m.all[p].out { continue }
+        if n == i { return p }
+        n += 1
+    }
+    NO
+}
+
+/// The first player of team `t` on the pitch for whom `ok` is true, or NO.
+pub fn Match.find_live(m: Match, t: u64, ok: u64 -> bool) -> u64 {
+    for p in t * 11..t * 11 + 11 {
+        if !m.all[p].out && ok(p) { return p }
+    }
+    NO
+}
+
+/// The first athlete on the bench of team `t` with a role for which `ok` is true, or NO.
+priv fn Match.find_bench(m: Match, t: u64, ok: Role -> bool) -> u64 {
+    for a in t * 18 + 11..t * 18 + 18 {
+        if m.benched[a] && ok(m.men[a].role) { return a }
+    }
+    NO
+}
+
+pub fn Match.offside(mut m: Match, p: u64) {
+    m.stats[side(p)].offs += 1
+    m.tell(Event { kind: .Offside, p })
+    m.whistle(.Offside)
+    m.restart(.Freekick, 1 - side(p), m.all[p].x, m.all[p].z)
+}
+
+// ---- substitutions: up to 5 each, at a stoppage
+
+/// Athlete `a` comes on for player `p` and takes over the role.
+priv fn Match.swap(mut m: Match, p: u64, a: u64) {
+    let old = m.all[p].man
+    m.benched[a] = false
+    m.tell(Event { kind: .Sub, p, q: side(p), a: (old % 18).to_f64(), b: (a % 18).to_f64() })
+    m.men[a].role = m.men[old].role
+    m.all[p].man = a
+    m.all[p].sta = 1.0
+    m.all[p].yellow = 0
+    m.subs[side(p)] += 1
+}
+
+/// The substitution that the user or the coach asks for: athlete `a` for player `p`. False: the
+/// laws forbid it.
+pub fn Match.exchange(mut m: Match, p: u64, a: u64) -> bool {
+    let ok = m.subs[side(p)] < 5 && !m.all[p].out && m.benched[a] && (m.men[a].role is .Gk) == is_keeper(p)
+    if ok { m.swap(p, a) }
+    ok
+}
+
+/// Replaces the `n` most tired players of team `t`.
+pub fn Match.substitute(mut m: Match, t: u64, n: u64) {
+    for _ in 0..n {
+        if m.subs[t] >= 5 { return }
+        let c = m.first_by(t, { p => !is_keeper(p) }, { p => m.all[p].sta })
+        let role = m.role(c)
+        let b = m.find_bench(t) { r => if role.is_back() { r.is_back() } else if role.is_mid() { r.is_mid() } else { r.is_forward() } }
+        if b == NO { b = m.find_bench(t) { r => !(r is .Gk) } }
+        if b == NO { return }
+        m.swap(c, b)
+    }
+}
+
+/// The player of team `t` on the pitch with the smallest `key`, among those for whom `ok` is true.
+/// The first one wins a tie.
+pub fn Match.first_by(m: Match, t: u64, ok: u64 -> bool, key: u64 -> f64) -> u64 {
+    let best = NO
+    let least: f64 = 0.0
+    for p in t * 11..t * 11 + 11 {
+        if m.all[p].out || !ok(p) { continue }
+        let k = key(p)
+        if best == NO || k < least {
+            best = p
+            least = k
+        }
+    }
+    best
+}
+
+// ---- goalkeeper: does the hand meet the ball as it passes the keeper's plane?
+
+priv fn Match.keeper_plane(mut m: Match) {
+    if m.owner != NO { return }
+    let b = m.ball
+    for t in 0..2 {
+        let k = t * 11
+        let p = m.all[k]
+        if p.out || !(p.act.n is .DiveHigh | .DiveLow) || p.act.met { continue }
+        if (b.x - p.x) * -m.dir[t] < -0.35 || (b.x - p.x).abs() > 0.55 { continue }
+        let pr = clamp(p.act.t / 0.42, 0.0, 1.0)
+        let s = sign(p.act.v)
+        let a = p.z - s * 0.3
+        let e = p.z + s * (0.35 + 1.25 * pr)
+        let dz = (0.0f64).maximum(a.minimum(e) - b.z).maximum(b.z - a.maximum(e))
+        if dz < 0.16 + m.man(k).gk * 0.002 && b.y < if p.act.n is .DiveHigh { 2.5 } else { 1.3 } {
+            m.all[k].act.met = true
+            m.save(k, b.speed())
+            return
+        }
+    }
+}
+
+/// Keeper `k` touches a ball with speed `v`: past the hand, caught, or pushed away.
+priv fn Match.save(mut m: Match, k: u64, v: f64) {
+    let sh = m.shot
+    let t = side(k)
+    let p = clamp(1.08 + (m.man(k).gk - 80.0) * 0.006 - (0.0f64).maximum(v - 17.0) * 0.018 - if sh.on && m.t - sh.at < 0.4 { 0.12 } else { 0.0 } + if m.is_ai(k) { (m.diff - 1.0) * 0.06 } else { 0.0 }, 0.3, 0.97)
+    if m.rnd() > p {
+        m.leave(k, 0.6)
+        m.ball.vx *= 0.82
+        m.ball.vz *= 0.85
+        m.tell(Event { kind: .Block, p: k, a: v })
+        return
+    }
+    if sh.on && sh.z.abs() < GOAL_W + 0.1 && m.ball.y < GOAL_H + 0.1 {
+        m.stats[t].saves += 1
+        m.stats[sh.t].on += 1
+        m.tell(Event { kind: .Save, p: k, a: v })
+        m.parry = Parry { on: true, shot: sh, k, at: m.t }
+    }
+    m.shot = Shot {}
+    m.passing = NO
+    m.clear_off()
+    m.backpass = NO
+    if v < 19.0 && m.rnd() < 0.72 && m.ball.y < 2.0 {
+        if m.all[k].act.n is .None { m.start(k, .Catch) }
+        m.gain(k, true)
+        return
+    }
+    let o = side_of(m.ball.z - m.all[k].z)
+    m.ball.vx = m.dir[t] * (1.5 + m.rnd() * 4.0) * if m.rnd() < 0.55 { -1.0 } else { 1.0 }
+    m.ball.vz = o * (5.0 + m.rnd() * 6.0)
+    m.ball.vy = 1.5 + m.rnd() * 3.5
+    m.last = k
+    m.leave(k, 0.5)
+}
+
+// ---- lines: goal, throw-in, corner, goal kick
+
+pub fn Match.lines(mut m: Match) {
+    let b = m.ball
+    if b.x.abs() <= L + R && b.z.abs() <= W + R { return }
+    if m.owner != NO { m.release() }
+    let t = m.last_side()
+    let in_goal = b.z.abs() < GOAL_W && b.y < GOAL_H
+    m.adv = Advantage {}
+    if m.pens.on {
+        m.pen_done(in_goal && b.x > L)
+        return
+    }
+    if b.x.abs() > L + R {
+        let s = sign(b.x)
+        let att: u64 = if m.dir[0] == s { 0 } else { 1 }
+        if in_goal {
+            m.goal(att)
+            return
+        }
+        if m.shot.on { m.tell(Event { kind: .Miss, p: m.shot.p, a: m.shot.xg, b: if b.z.abs() < 6.0 && b.y < 4.0 { 1.0 } else { 0.0 } }) }
+        if t == att {
+            m.restart(.Goalkick, 1 - att, s * (L - 5.5), sign(b.z) * 5.0)
+        } else {
+            m.stats[att].corners += 1
+            m.restart(.Corner, att, s * (L - 0.35), sign(b.z) * (W - 0.35))
+        }
+        return
+    }
+    m.restart(.Throwin, 1 - t, clamp(b.x, -L + 1.0, L - 1.0), sign(b.z) * (W + 0.1))
+}
+
+/// A goal for team `t`.
+pub fn Match.goal(mut m: Match, t: u64) {
+    // The keeper touched the shot and it still went in: the shooter's goal, not a save.
+    let y = m.parry
+    let via_keeper = !m.shot.on && y.on && y.shot.t == t && y.k == m.last && m.t - y.at < 2.0
+    let sh = if via_keeper { y.shot } else { m.shot }
+    let p = if sh.on && sh.t == t { sh.p } else { m.last }
+    let own = side(p) != t
+    m.score[t] += 1
+    if via_keeper { m.stats[1 - t].saves -= 1 } else if !own { m.stats[t].on += 1 }
+    if !own && !sh.on { m.stats[t].shots += 1 }
+    m.goal_t = t
+    m.tell(Event { kind: .Goal, p, q: t, a: if own { 1.0 } else { 0.0 }, b: sh.xg, c: m.minute() })
+    m.state = .Goal
+    m.gt = 0.0
+    m.shot = Shot {}
+    m.scorer = if own { NO } else { p }
+    m.target = NO
+    m.passing = NO
+}
+
+priv fn Match.minute(m: Match) -> f64 { (m.half * 45).to_f64().minimum((m.clock / 60.0).floor() + 1.0) }
+
+/// Stops play. Team `t` restarts at (x, z).
+pub fn Match.restart(mut m: Match, kind: Restart, t: u64, x: f64, z: f64) {
+    m.state = .Dead
+    m.release()
+    m.target = NO
+    m.shot = Shot {}
+    m.passing = NO
+    m.clear_off()
+    m.adv = Advantage {}
+    m.backpass = NO
+    let taker = m.pick_taker(kind, t, x, z)
+    let min: f64 = match kind {
+        .Kickoff => 1.2
+        .Penalty => 2.6
+        .Throwin => 1.0
+        _ => 1.5
+    }
+    m.rs = SetPiece { on: true, kind, t, x, z, taker, min }
+    if m.human == t { m.ctrl = taker }
+    if kind is .Kickoff { return }
+    m.tell(Event { kind: .Restart, q: t, a: kind.tag().to_f64() })
+    if m.pens.on { return }
+    for s in 0..2 {
+        if m.clock > 57.0 * 60.0 && s != m.human && m.find_live(s, { p => !is_keeper(p) && m.all[p].sta < 0.8 }) != NO && m.subs[s] < 5 && m.rnd() < 0.5 { m.substitute(s, 1) }
+    }
+}
+
+priv fn Match.pick_taker(m: Match, kind: Restart, t: u64, x: f64, z: f64) -> u64 {
+    let k = if kind is .Goalkick || kind is .Freekick && x * m.dir[t] < -30.0 {
+        if m.all[t * 11].out { NO } else { t * 11 }
+    } else if kind is .Penalty {
+        // The best shooter first, then the next.
+        let xi: [u64; 11] = [0; 11]
+        let n: u64 = 0
+        for p in t * 11 + 1..t * 11 + 11 {
+            if !m.all[p].out {
+                xi[n] = p
+                n += 1
+            }
+        }
+        isort(mut xi, n) { a, b => m.man(b).shot - m.man(a).shot }
+        let i = if m.pens.on { m.pens.n[t] % 10 } else { 0 }
+        // Fewer than ten are left: the second player on the pitch.
+        if i < n { xi[i] } else { m.nth_live(t, 1) }
+    } else {
+        m.first_by(t, { p => !is_keeper(p) && match kind {
+            .Kickoff => m.role(p) is .St
+            .Corner => m.role(p).is_winger() || m.role(p).is_mid()
+            _ => true
+        } }, { p => hyp(m.all[p].x - x, m.all[p].z - z) })
+    }
+    if k != NO { return k }
+    let last = NO
+    for p in t * 11..t * 11 + 11 {
+        if !m.all[p].out { last = p }
+    }
+    last
+}
+
+/// Puts everybody on the place that the shape gives.
+pub fn Match.place(mut m: Match) {
+    for p in 0..22 {
+        let s = m.shape(p)
+        m.all[p].x = s.x
+        m.all[p].tx = s.x
+        m.all[p].z = s.z
+        m.all[p].tz = s.z
+        m.all[p].vx = 0.0
+        m.all[p].vz = 0.0
+        m.all[p].h = if m.dir[side(p)] > 0.0 { 0.0 } else { PI }
+        m.all[p].act = Action {}
+    }
+    m.ball = Ball {}
+}
+
+/// Play is stopped: wait for the next thing.
+priv fn Match.wait(mut m: Match) {
+    match m.state {
+        .Goal => {
+            m.gt += DT
+            if m.gt <= 6.5 { return }
+            if m.clock >= m.half.to_f64() * HALF_TIME + m.added {
+                m.end_half()
+                return
+            }
+            m.restart(.Kickoff, 1 - m.goal_t, 0.0, 0.0)
+            m.place()
+        }
+        .Pwait => {
+            m.gt += DT
+            if m.gt > 1.8 { m.next_pen() }
+        }
+        .Half => {
+            m.gt += DT
+            if m.gt <= 3.0 { return }
+            m.half = 2
+            m.clock = HALF_TIME
+            m.added = 0.0
+            m.dir = [-1.0, 1.0]
+            m.restart(.Kickoff, 1 - m.kick1, 0.0, 0.0)
+            m.place()
+            m.whistle(.Start)
+        }
+        _ => m.wait_restart()
+    }
+}
+
+priv fn Match.wait_restart(mut m: Match) {
+    if !m.rs.on { return }
+    m.rs.at += DT
+    let k = m.rs.taker
+    let r = m.rs
+    if r.at > 0.7 || r.kind is .Penalty {
+        m.rs.set = true
+        m.ball = Ball { x: r.x, z: r.z }
+    }
+    let set = m.rs.set
+    if r.kind is .Throwin && set {
+        m.ball.x = m.all[k].x + m.all[k].h.cos() * 0.25
+        m.ball.z = m.all[k].z + m.all[k].h.sin() * 0.25
+        m.ball.y = if m.all[k].act.n is .None { 1.15 } else { 2.05 }
+    }
+    let d = hyp(m.all[k].x - r.x, m.all[k].z - r.z)
+    if r.at > 7.0 && d > 1.2 {
+        m.all[k].x = r.x - m.dir[side(k)] * 0.5
+        m.all[k].z = r.z
+    }
+    m.rs.ready = set && r.at > r.min && d < 1.3
+    if !m.rs.ready { return }
+    if !r.told {
+        m.rs.told = true
+        m.rs.ready_at = r.at
+        m.tell(Event { kind: .Ready, a: r.kind.tag().to_f64() })
+        if r.kind is .Kickoff { m.whistle(.Start) }
+    }
+    if m.all[k].act.n is .None && (m.human != side(k) || r.at - m.rs.ready_at > 12.0) { m.take_restart() }
+}
+
+priv fn Match.periods(mut m: Match) {
+    if m.pens.on {
+        m.pen_step()
+        return
+    }
+    let end = m.half.to_f64() * HALF_TIME
+    if m.added == 0.0 && m.clock >= end {
+        let min = 1.0 + (m.rnd() * 3.0).floor()
+        m.added = 60.0 * min
+        m.tell(Event { kind: .Added, a: min })
+    }
+    if m.added != 0.0 && m.clock >= end + m.added {
+        // An attack may finish, for one minute at most.
+        let deep = m.ball.x.abs() > L - 20.0 && (m.shot.on || m.owner != NO)
+        if !deep || m.clock > end + m.added + 60.0 { m.end_half() }
+    }
+}
+
+pub fn Match.end_half(mut m: Match) {
+    m.release()
+    m.gt = 0.0
+    m.whistle(if m.half == 1 { .Half } else { .Full })
+    if m.half == 1 {
+        m.state = .Half
+        m.tell(Event { kind: .Half })
+    } else if m.must_win && m.score[0] == m.score[1] {
+        m.pens = Shootout { on: true, turn: m.kick1 }
+        m.tell(Event { kind: .Shootout })
+        m.next_pen()
+    } else { m.finish() }
+}
+
+priv fn Match.finish(mut m: Match) {
+    m.state = .Full
+    m.tell(Event { kind: .Full })
+}
+
+// ---- penalty shoot-out: best of five, then sudden death
+
+priv fn Match.next_pen(mut m: Match) {
+    let a = m.pens.s[0]
+    let b = m.pens.s[1]
+    let na = m.pens.n[0]
+    let nb = m.pens.n[1]
+    let decided = if na <= 5 && nb <= 5 { a > b + 5 - nb || b > a + 5 - na } else { na == nb && a != b }
+    if decided {
+        m.finish()
+        return
+    }
+    let t = m.pens.turn
+    m.dir = if t == 0 { [1.0, -1.0] } else { [-1.0, 1.0] }
+    m.restart(.Penalty, t, L - SPOT, 0.0)
+    m.place()
+    m.pens.from_t = -1.0
+    if m.human == 1 - t { m.ctrl = (1 - t) * 11 }
+}
+
+priv fn Match.pen_step(mut m: Match) {
+    if m.pens.from_t < 0.0 { m.pens.from_t = m.t }
+    let s = m.t - m.pens.from_t
+    if s > 3.2 || m.owner != NO || s > 0.5 && m.ball.vx < 0.0 || m.ball.x.abs() > L + 2.3 { m.pen_done(false) }
+}
+
+priv fn Match.pen_done(mut m: Match, ok: bool) {
+    let t = m.pens.turn
+    m.pens.n[t] += 1
+    if ok { m.pens.s[t] += 1 }
+    m.tell(Event { kind: .Pen, q: t, a: if ok { 1.0 } else { 0.0 } })
+    m.pens.turn = 1 - t
+    m.release()
+    m.state = .Pwait
+    m.gt = 0.0
+}
+
+// ---- the user
+
+/// What the user wants with a button that was released now.
+priv fn Input.wish(i: Input, b: Button, s: Stick, at: f64) -> Wish {
+    Wish { on: i.rel[b.tag()] >= 0.0, button: b, held: i.rel[b.tag()], dx: if s.on { s.x } else { NIL }, dz: if s.on { s.z } else { NIL }, to: i.to, at }
+}
+
+/// The first button that was released now.
+priv fn Input.first_wish(i: Input, s: Stick, at: f64) -> Wish {
+    for b in BUTTONS {
+        let w = i.wish(b, s, at)
+        if w.on { return w }
+    }
+    Wish {}
+}
+
+priv fn Match.take_over(mut m: Match, p: u64, lock: f64) {
+    m.ctrl = p
+    m.lock = m.t + lock
+    m.tell(Event { kind: .Switch, p })
+}
+
+priv fn Match.control(mut m: Match, i: Input) {
+    if m.ctrl == NO || m.all[m.ctrl].out || side(m.ctrl) != m.human { m.ctrl = m.best_switch(m.human, NO) }
+    let c = m.ctrl
+    let mag = hyp(i.mx, i.mz)
+    let s = if mag > 0.15 { Stick { on: true, x: i.mx / (1.0f64).maximum(mag), z: i.mz / (1.0f64).maximum(mag), sprint: i.sprint } } else { Stick {} }
+    m.all[c].input = s
+    m.jockey = i.jockey
+    if !s.on { m.stick = NIL }
+    let w = i.first_wish(s, m.t)
+    if m.state is .Dead {
+        if !m.rs.on || m.rs.taker != c { return }
+        if !m.rs.ready {
+            // Pressed too soon: keep it until the referee is ready.
+            if w.on { m.rs.early = w }
+            return
+        }
+        if m.all[c].act.n is .None && m.rs.early.on {
+            m.rs.early.on = false
+            m.human_kick(c, m.rs.early)
+        }
+        if m.all[c].act.n is .None {
+            if s.on { m.all[c].aim_h = s.z.atan2(s.x) }
+            for b in BUTTONS {
+                let q = i.wish(b, s, m.t)
+                if q.on { m.human_kick(c, q) }
+            }
+        }
+        return
+    }
+    if !(m.state is .Play) { return }
+    let o = m.owner
+    if o != NO && side(o) == m.human {
+        m.ctrl = o
+        if m.all[o].act.kind is .None && w.on { m.human_kick(o, w) }
+        return
+    }
+    if i.to != NO && m.target != c {
+        // A tap on a team-mate without the ball: take over that player.
+        if !is_keeper(i.to) && !m.all[i.to].out { m.take_over(i.to, 1.5) }
+        return
+    }
+    if i.press & PRESS_SWITCH != 0 || i.press & PRESS_PASS != 0 && m.target != c {
+        let n = m.best_switch(m.human, c)
+        if n != NO { m.take_over(n, 1.5) }
+        return
+    }
+    if m.auto_switch && m.t > m.lock && side(m.target) != m.human && !m.busy(c) && m.reach(c) > 0.8 {
+        let n = m.best_switch(m.human, c)
+        if n != NO && m.reach(n) + 0.4 < m.reach(c) {
+            m.all[n].input = Stick {}
+            m.take_over(n, 0.9)
+            return
+        }
+    }
+    if m.busy(c) { return }
+    let near = m.ball_to(c)
+    if m.target == c || o == NO && near < 3.0 {
+        if !w.on { return }
+        if w.button is .Shoot && m.ball.y > 0.9 && near < 3.2 { m.start(c, m.aerial(c)) } else { m.all[c].wish = w }
+    } else if i.press & (PRESS_SHOOT | PRESS_SLIDE) != 0 {
+        if s.on { m.all[c].h = s.z.atan2(s.x) }
+        m.all[c].act = Action { n: .Slide, face: m.all[c].h }
+    } else if i.press & (PRESS_TACKLE | PRESS_LOB) != 0 {
+        m.all[c].act = Action { n: .Tackle, face: (m.ball.z - m.all[c].z).atan2(m.ball.x - m.all[c].x) }
+    }
+}
+
+/// The user kicks: from the button, the time it was down and the stick to a pass, a shot or a lob.
+pub fn Match.human_kick(mut m: Match, p: u64, w: Wish) {
+    let d = m.dir[side(p)]
+    let pw = clamp(w.held / 0.8, 0.0, 1.0)
+    let stick = w.dx != NIL
+    let x = m.all[p].x
+    let z = m.all[p].z
+    let h = if stick { w.dz.atan2(w.dx) } else if m.all[p].aim_h != NIL { m.all[p].aim_h } else { m.all[p].h }
+    let dead = m.state is .Dead && m.rs.on
+    let throwin = dead && m.rs.kind is .Throwin
+    let corner = dead && m.rs.kind is .Corner
+    let pen = dead && m.rs.kind is .Penalty
+    let pass_kind: Kind = if m.hold { .Gkthrow } else { .Pass }
+    m.all[p].aim_h = NIL
+    m.stick = if stick { h } else { NIL }
+    if w.to != NO {
+        if w.to == p || m.all[w.to].out || pen { return }
+        let kind: Kind = if throwin { .Throwin } else {
+            match w.button {
+                .Pass => pass_kind
+                .Through => .Through
+                .Lob => if corner { .Cross } else { .Lob }
+                .Shoot => .Shoot
+            }
+        }
+        m.kick(p, kind, Kick { mate: w.to })
+        return
+    }
+    if throwin {
+        m.kick(p, .Throwin, Kick { mate: m.pick_mate(p, h, 24.0, pw, .Pass), x: x + h.cos() * 12.0, z: z + h.sin() * 12.0 })
+        return
+    }
+    if w.button is .Shoot {
+        let gx = d * L
+        let s = if stick && w.dz.abs() > 0.25 { sign(w.dz) } else { sign(h.sin()) * if h.sin().abs() > 0.2 { 1.0 } else { 0.0 } }
+        let tz = s * if pen { 3.1 * (1.0f64).minimum(if stick { w.dz.abs() } else { 0.0 } * 1.1) } else { 2.9 }
+        let far = hyp(gx - x, z)
+        if far > 42.0 || h.cos() * d < -0.5 && far > 22.0 {
+            m.kick(p, .Clear, Kick { x: gx, z })
+            return
+        }
+        let curl = if dead && m.rs.kind is .Freekick { -side_of(tz - z) * d * 45.0 } else { -s * d * 14.0 }
+        m.kick(p, .Shot, Kick { pen, x: gx, y: 0.35 + pw * 2.3 + (0.0f64).maximum(pw - 0.85) * 6.0, z: tz, speed: 19.0 + pw * 11.0, curl })
+        return
+    }
+    let lob = w.button is .Lob
+    let cross = lob && m.af(p) > 22.0 && z.abs() > 12.0
+    let mate = if cross { m.cross_target(p) } else { m.pick_mate(p, h, if lob { 60.0 } else { 42.0 }, pw, w.button) }
+    let kind: Kind = if lob { if cross || corner { .Cross } else { .Lob } } else if w.button is .Through { .Through } else if mate != NO { pass_kind } else { .Pass }
+    let far = if lob { 18.0 + pw * 28.0 } else { 10.0 + pw * 22.0 }
+    m.kick(p, kind, Kick { mate, x: x + h.cos() * far, z: z + h.sin() * far })
+}

@@ -1,0 +1,260 @@
+/// The ball: flight, roll, bounce, goal frame, and the speed that takes it to a target.
+/// One step function serves the real ball, the aim and the prediction.
+namespace football
+
+pub const G: f64 = 9.81
+pub const R: f64 = 0.11
+/// Half the length and half the width of the pitch.
+pub const L: f64 = 52.5
+pub const W: f64 = 34.0
+pub const GOAL_W: f64 = 3.66
+pub const GOAL_H: f64 = 2.44
+pub const POST: f64 = 0.06
+pub const DT: f64 = 1.0 / 60.0
+pub const PI: f64 = 3.141592653589793
+/// Speed that the grass takes, in m/s^2.
+const ROLL: f64 = 1.5
+const MAGNUS: f64 = 0.0045
+
+// The result must have the same bits as the reference, so these keep its order of operations.
+// `minimum` and `maximum` of std are Math.min and Math.max: they pass on a NaN.
+@inline
+pub fn hyp(a: f64, b: f64) -> f64 { (a * a + b * b).sqrt() }
+
+@inline
+pub fn hyp3(a: f64, b: f64, c: f64) -> f64 { (a * a + b * b + c * c).sqrt() }
+
+@inline
+pub fn clamp(v: f64, a: f64, b: f64) -> f64 { if v < a { a } else if v > b { b } else { v } }
+
+/// Math.sign: a zero and a NaN stay as they are.
+@inline
+pub fn sign(x: f64) -> f64 { if x > 0.0 { 1.0 } else if x < 0.0 { -1.0 } else { x } }
+
+/// Math.sign(x || 1).
+@inline
+pub fn side_of(x: f64) -> f64 { if x < 0.0 { -1.0 } else { 1.0 } }
+
+/// x || 1.
+@inline
+pub fn or_one(x: f64) -> f64 { if x == 0.0 || x.is_nan() { 1.0 } else { x } }
+
+/// The angle between -PI and PI.
+pub fn wrap(a: f64) -> f64 {
+    let (s, c) = a.sin_cos()
+    s.atan2(c)
+}
+
+@derive(Copy)
+@repr(C)
+pub struct Ball {
+    pub x: f64 = 0.0
+    pub y: f64 = R
+    pub z: f64 = 0.0
+    pub vx: f64 = 0.0
+    pub vy: f64 = 0.0
+    pub vz: f64 = 0.0
+    pub wx: f64 = 0.0
+    pub wy: f64 = 0.0
+    pub wz: f64 = 0.0
+}
+
+/// A point of a predicted path, `t` seconds from now.
+@derive(Copy)
+@repr(C)
+pub struct Sample {
+    pub t: f64 = 0.0
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+}
+
+pub fn Ball.speed(b: Ball) -> f64 { hyp3(b.vx, b.vy, b.vz) }
+
+/// One step of 1/60 s without the goal frame. Returns the speed of a hard bounce, or 0.
+pub fn Ball.step(mut b: Ball, wet: f64) -> f64 {
+    let air = b.y > R + 0.02 || b.vy.abs() > 0.6
+    if air {
+        let k = 0.013 * b.speed()
+        let ax = -k * b.vx + MAGNUS * (b.wy * b.vz - b.wz * b.vy)
+        let ay = -k * b.vy + MAGNUS * (b.wz * b.vx - b.wx * b.vz)
+        let az = -k * b.vz + MAGNUS * (b.wx * b.vy - b.wy * b.vx)
+        b.vx += ax * DT
+        b.vy += (ay - G) * DT
+        b.vz += az * DT
+        let f = 1.0 - 0.35 * DT
+        b.wx *= f
+        b.wy *= f
+        b.wz *= f
+    } else {
+        let h = hyp(b.vx, b.vz)
+        let d = h.minimum((ROLL * (1.0 - 0.3 * wet) + 0.013 * h * h) * DT)
+        let f = if h > 0.0 { 1.0 - d / h } else { 0.0 }
+        b.vx *= f
+        b.vz *= f
+        b.vy = 0.0
+        b.y = R
+        b.spin_from_roll()
+        b.wy *= 0.96
+    }
+    b.x += b.vx * DT
+    b.y += b.vy * DT
+    b.z += b.vz * DT
+    if b.y >= R { return 0.0 }
+    // The bounce takes height and trades spin for speed.
+    b.y = R
+    let vy = -b.vy
+    b.vy = if vy > 0.8 { vy * 0.58 } else { 0.0 }
+    if vy > 0.8 {
+        let f = 0.80 + 0.1 * wet
+        b.vx = b.vx * f - b.wz * R * (1.0 - f) * 0.6
+        b.vz = b.vz * f + b.wx * R * (1.0 - f) * 0.6
+        b.spin_from_roll()
+    }
+    if vy > 1.5 { vy } else { 0.0 }
+}
+
+@inline
+priv fn Ball.spin_from_roll(mut b: Ball) {
+    b.wx = b.vz / R
+    b.wz = -b.vx / R
+}
+
+/// One step of the real ball: the goal frame counts, and `log` gets what the ball hits.
+pub fn Ball.step_live(mut b: Ball, wet: f64, mut log: Events) {
+    let old = b
+    let v = b.step(wet)
+    if v > 0.0 { b.tell(.Bounce, v, mut log) }
+    b.frame(old, mut log)
+}
+
+priv fn Ball.tell(b: Ball, kind: Ev, v: f64, mut log: Events) {
+    log.push(Event { kind, a: v, b: b.x, c: b.z })
+}
+
+/// Posts, bar and net.
+priv fn Ball.frame(mut b: Ball, old: Ball, mut log: Events) {
+    let s = sign(b.x)
+    let gx = s * L
+    if (b.x.abs() - L).abs() < 0.6 {
+        for pz in [-GOAL_W - POST, GOAL_W + POST] {
+            if b.y < GOAL_H + 0.1 {
+                let dx = b.x - gx
+                let dz = b.z - pz
+                b.hit_post(dx, 0.0, dz, mut log)
+            }
+        }
+        if b.z.abs() < GOAL_W + 0.1 {
+            let dx = b.x - gx
+            let dy = b.y - GOAL_H - POST
+            b.hit_post(dx, dy, 0.0, mut log)
+        }
+    }
+    let d = b.x.abs() - L
+    let pd = old.x.abs() - L
+    if !(d > 0.0 && d < 2.2 || pd > 0.0 && pd < 2.2) { return }
+    let roof = GOAL_H - (0.0f64).maximum(d - 0.9) * 0.9
+    let was_in = old.z.abs() < GOAL_W && old.y < GOAL_H && (pd <= 0.0 || pd < 2.1)
+    if was_in && d > 0.0 {
+        if b.z.abs() > GOAL_W - R {
+            b.z = sign(b.z) * (GOAL_W - R)
+            b.vz *= -0.12
+            b.soften()
+            b.tell(.Net, 1.0, mut log)
+        }
+        if d > 1.9 {
+            b.x = s * (L + 1.9)
+            let v = b.vx.abs()
+            b.vx *= -0.1
+            b.soften()
+            if v > 1.0 { b.tell(.Net, v, mut log) }
+        }
+        if b.y > roof - R && b.vy > -1.0 {
+            b.y = roof - R
+            b.vy = -b.vy.abs() * 0.1
+        }
+    } else if d > 0.05 && !was_in && b.z.abs() < GOAL_W + R && b.y < roof + R {
+        // The ball meets the net from outside.
+        if old.z.abs() >= GOAL_W {
+            b.z = sign(old.z) * (GOAL_W + R)
+            b.vz *= -0.2
+        } else {
+            b.y = b.y.maximum(roof + R)
+            b.vy = b.vy.abs() * 0.2
+        }
+        b.soften()
+        b.tell(.Net, 1.0, mut log)
+    }
+}
+
+/// The net takes speed.
+priv fn Ball.soften(mut b: Ball) {
+    b.vx *= 0.35
+    b.vy *= 0.5
+    b.vz *= 0.35
+}
+
+/// The ball against a round post; (dx, dy, dz) goes from the axis of the post to the ball.
+priv fn Ball.hit_post(mut b: Ball, dx: f64, dy: f64, dz: f64, mut log: Events) {
+    let r = R + POST
+    let d = hyp3(dx, dy, dz)
+    if d >= r || d == 0.0 { return }
+    let nx = dx / d
+    let ny = dy / d
+    let nz = dz / d
+    let vn = b.vx * nx + b.vy * ny + b.vz * nz
+    b.x += nx * (r - d)
+    b.y += ny * (r - d)
+    b.z += nz * (r - d)
+    if vn < 0.0 {
+        let j = -1.62 * vn
+        b.vx += j * nx
+        b.vy += j * ny
+        b.vz += j * nz
+        b.tell(.Post, -vn, mut log)
+    }
+}
+
+/// Gives the ball the speed that puts it at (tx, ty, tz) after `time` seconds, with drag and spin
+/// included: shoot, look, correct, five times. `curl` is the spin about the vertical axis.
+pub fn Ball.aim(mut b: Ball, tx: f64, ty: f64, tz: f64, time: f64, curl: f64, wet: f64) {
+    b.wx = 0.0
+    b.wy = curl
+    b.wz = 0.0
+    b.vx = (tx - b.x) / time
+    b.vz = (tz - b.z) / time
+    b.vy = (ty - b.y) / time + G * time / 2.0
+    let n = (time * 60.0 + 0.5).floor().to_u64()
+    for _ in 0..5 {
+        let q = b
+        for i in 0..n {
+            let y0 = q.y
+            let _ = q.step(wet)
+            if q.y <= R + 0.000001 && i + 2 < n && y0 > R {
+                // It came down too soon: extend the line, below the ground.
+                let left = (n - i).to_f64()
+                q.y = R - left * DT * 3.0
+                q.x += q.vx * left * DT
+                q.z += q.vz * left * DT
+                break
+            }
+        }
+        b.vx += (tx - q.x) / time
+        b.vy += (ty - q.y) / time
+        b.vz += (tz - q.z) / time
+    }
+}
+
+/// A ground pass that arrives at distance `d` with speed `vf`: (start speed, travel time).
+pub fn ground_speed(d: f64, vf: f64) -> (f64, f64) {
+    let v = vf
+    let t: f64 = 0.0
+    let s: f64 = 0.0
+    while s < d && v < 30.0 {
+        let a = ROLL + 0.013 * v * v
+        v += a * 0.05
+        s += v * 0.05
+        t += 0.05
+    }
+    (v, t)
+}

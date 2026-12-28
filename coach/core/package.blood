@@ -1,0 +1,5 @@
+/// All code that reads text from outside. `caps: []`: this package cannot open a file, a socket or a program.
+Package {
+    name: "advice"
+    caps: []
+}

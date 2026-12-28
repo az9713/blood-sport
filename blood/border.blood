@@ -1,0 +1,210 @@
+/// The way in and out: the exports for WebAssembly, and the native program. The order of all
+/// numbers is in judge/layout.mjs.
+namespace football
+
+const SHARED: u64 = 72
+const PER_TEAM: u64 = 14
+const PER_PLAYER: u64 = 24
+const PER_EVENT: u64 = 7
+const PER_MAN: u64 = 17
+
+priv fn yes(b: bool) -> f64 { if b { 1.0 } else { 0.0 } }
+
+/// A player or team number; -1 for nobody.
+priv fn id(p: u64) -> f64 { if p == NO { -1.0 } else { p.to_f64() } }
+
+/// Copies `xs` to `out` from place `at`.
+priv fn put(mut out: [f64], at: u64, xs: [f64]) {
+    for i in 0..xs.len() { out[at + i] = xs[i] }
+}
+
+/// Writes the state, 628 numbers: the shared ones, those of each team, then those of each player.
+pub fn Match.read(m: Match, mut out: [f64]) {
+    let s = m.shot
+    let r = m.rs
+    let b = m.ball
+    let f = m.referee
+    let shared: [f64; 72] = [
+        m.tick.to_f64(), m.t, m.clock, m.added, m.half.to_f64(), m.state.tag().to_f64(),
+        m.score[0].to_f64(), m.score[1].to_f64(), m.dir[0],
+        id(m.owner), yes(m.hold), id(m.last), id(m.target), id(m.ctrl), id(m.no_touch), m.no_touch_until,
+        m.rng.n.to_f64(), m.gt, id(m.scorer), m.kick1.to_f64(), id(m.backpass), m.lock,
+        yes(m.lead.on), m.lead.x, m.lead.z, id(m.passing),
+        yes(s.on), s.t.to_f64(), s.p.to_f64(), s.at, s.xg, s.z, s.x,
+        yes(m.adv.on), m.adv.until, m.subs[0].to_f64(), m.subs[1].to_f64(),
+        yes(m.pens.on), m.pens.n[0].to_f64(), m.pens.n[1].to_f64(), m.pens.s[0].to_f64(), m.pens.s[1].to_f64(), m.pens.turn.to_f64(),
+        yes(r.on), r.kind.tag().to_f64(), r.t.to_f64(), r.x, r.z, r.at, r.taker.to_f64(), r.min, yes(r.ready),
+        m.line[0], m.line[1], m.stick,
+        f.x, f.z, f.vx, f.vz, f.h, yes(!(f.card is .None)), f.card_t, if f.card is .None { 0.0 } else if f.card is .Yellow { 1.0 } else { 2.0 },
+        b.x, b.y, b.z, b.vx, b.vy, b.vz, b.wx, b.wy, b.wz,
+    ]
+    put(mut out, 0, shared)
+    for t in 0..2 {
+        let q = m.stats[t]
+        let team: [f64; 14] = [
+            q.shots.to_f64(), q.on.to_f64(), q.pass.to_f64(), q.done.to_f64(), q.corners.to_f64(), q.fouls.to_f64(), q.offs.to_f64(),
+            q.yellow.to_f64(), q.red.to_f64(), q.saves.to_f64(), q.poss, q.xg, q.throws.to_f64(), q.tackles.to_f64(),
+        ]
+        put(mut out, SHARED + t * PER_TEAM, team)
+    }
+    for i in 0..22 {
+        let p = m.all[i]
+        // `None` comes first in Act and in Kind, so it becomes -1.
+        let kind = if p.act.kind is .Shoot { 0 } else { p.act.kind.tag() }
+        let one: [f64; 24] = [
+            p.x, p.z, p.vx, p.vz, p.h, p.sta, p.yellow.to_f64(), yes(p.out),
+            p.act.n.tag().to_f64() - 1.0, p.act.t, yes(p.act.mirror), kind.to_f64() - 1.0,
+            p.tx, p.tz, p.sp, p.think, p.run, p.own, p.err, p.face, p.job.tag().to_f64(), yes(p.off), (p.man % 18).to_f64(), yes(p.input.on),
+        ]
+        put(mut out, SHARED + 2 * PER_TEAM + i * PER_PLAYER, one)
+    }
+}
+
+/// Where a high loose ball comes down, or None.
+pub fn Match.landing(m: Match) -> Option<Sample> {
+    if m.owner != NO || !(m.ball.y > 1.2) { return .None }
+    let b = m.ball
+    for i in 1..=210 {
+        let _ = b.step(m.wet)
+        if i % 3 == 0 && b.y < R + 0.12 { return .Some(Sample { x: b.x, z: b.z }) }
+    }
+    .None
+}
+
+// ---- the exports; `m` is the address of one match
+
+@export("fb_size")
+pub fn fb_size() -> u32 { std.mem.size_of<Match>().to_u32() }
+
+/// `m` points to memory that nobody wrote yet, and the bytes there can be wrong for a bool or an
+/// enum. So this function and `fb_fork` write through the raw address, which needs
+/// `Unsafe`.
+@export("fb_init")
+pub fn fb_init(m: std.ffi.MutPtr<Match>, a: u32, b: u32, seed: u32, half_min: f64, diff: f64, human: i32, must_win: u32, wet: f64, auto: u32) {
+    let new = Match.new([a.to_u64(), b.to_u64()], seed)
+    new.half_len = half_min * 60.0
+    new.diff = diff
+    new.human = player(human)
+    new.must_win = must_win != 0
+    new.wet = wet
+    new.auto_switch = auto != 0
+    new.begin()
+    provide { std.Unsafe } { m.write(new) }
+}
+
+/// A number from outside; a negative one is nobody.
+priv fn player(p: i32) -> u64 { if p < 0 { NO } else { p.to_u64() } }
+
+@export("fb_step")
+pub fn fb_step(mut m: Match, mx: f64, mz: f64, sprint: u32, jockey: u32, press: u32, pass: f64, through: f64, lob: f64, shoot: f64, to: i32) {
+    m.step(Input { mx, mz, sprint: sprint != 0, jockey: jockey != 0, press, rel: [pass, through, lob, shoot], to: player(to) })
+}
+
+@export("fb_read")
+pub fn fb_read(m: Match, mut out: [f64]) { m.read(mut out) }
+
+@export("fb_events")
+pub fn fb_events(mut m: Match, mut out: [f64]) -> u32 {
+    let n = m.events.n
+    for i in 0..n {
+        let e = m.events.at[i]
+        put(mut out, i * PER_EVENT, [e.kind.tag().to_f64(), id(e.p), id(e.q), e.a, e.b, e.c, 0.0])
+    }
+    m.events.n = 0
+    n.to_u32()
+}
+
+@export("fb_squad")
+pub fn fb_squad(m: Match, mut out: [f64]) {
+    for i in 0..36 {
+        let a = m.men[i]
+        let one: [f64; 17] = [
+            a.name.to_f64(), a.num.to_f64(), a.role.tag().to_f64(), a.pace, a.pass, a.shot, a.tackle, a.touch, a.head, a.gk,
+            a.face.to_f64(), a.skin, a.hair.to_f64(), a.hair_tone, a.h, a.boots.to_f64(), yes(a.left),
+        ]
+        put(mut out, i * PER_MAN, one)
+    }
+}
+
+@export("fb_subs")
+pub fn fb_subs(mut m: Match, t: u32) { m.substitute(t.to_u64(), 1) }
+
+@export("fb_tactic")
+pub fn fb_tactic(mut m: Match, t: u32, form: u32, press: f64, line: f64, width: f64, risk: f64, shoot: f64) {
+    m.set_tactic(t.to_u64(), Tactic { form: form.to_u64(), press, line, width, risk, shoot })
+}
+
+/// 1 if athlete `bench` of the squad came on for player `i`, 0 if that is not allowed.
+@export("fb_swap")
+pub fn fb_swap(mut m: Match, t: u32, i: u32, bench: u32) -> u32 {
+    if t > 1 || i > 10 || bench < 11 || bench > 17 { return 0 }
+    if m.exchange((t * 11 + i).to_u64(), (t * 18 + bench).to_u64()) { 1 } else { 0 }
+}
+
+/// Copies the match to raw memory (see `fb_init`) and gives the copy to the computer. A `seed` of
+/// 0 keeps the random generator.
+@export("fb_fork")
+pub fn fb_fork(dst: std.ffi.MutPtr<Match>, src: Match, seed: u32) {
+    let copy = src
+    if seed != 0 { copy.rng = Rng { s: seed } }
+    copy.events.n = 0
+    copy.leave_to_computer()
+    provide { std.Unsafe } { dst.write(copy) }
+}
+
+/// Plays without input until the end, for `steps` steps at most, and returns how many it played.
+@export("fb_run")
+pub fn fb_run(mut m: Match, steps: u32) -> u32 {
+    // Nobody reads events here, and a full list takes no more.
+    let waiting = m.events.n
+    m.events.n = EVENTS
+    let n: u32 = 0
+    while n < steps && !(m.state is .Full) {
+        m.step(Input {})
+        n += 1
+    }
+    m.events.n = waiting
+    n
+}
+
+@export("fb_land")
+pub fn fb_land(m: Match, mut out: [f64]) -> u32 {
+    let .Some(s) = m.landing() else { return 0 }
+    out[0] = s.x
+    out[1] = s.z
+    1
+}
+
+// ---- the native program
+
+/// FNV-1a over the bits of `xs`, 8 bytes each, little end first.
+@overflow(wrap)
+priv fn fnv(hash: u64, xs: [f64]) -> u64 {
+    let h = hash
+    for x in xs {
+        let bits = x.to_bits()
+        for i in 0..8 { h = (h ^ (bits >> (i * 8)) & 255) * 0x100000001B3 }
+    }
+    h
+}
+
+/// `football SEED...`: plays one match for each seed and prints a line about it.
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    for arg in std.os.args() {
+        let seed = std.num.parse_u64(arg)?.to_u32()
+        let m = Match.new([0, 1], seed)
+        m.half_len = 120.0
+        m.begin()
+        let out: [f64; 628] = [0.0; 628]
+        let hash: u64 = 0xCBF29CE484222325
+        while !(m.state is .Full) {
+            m.step(Input {})
+            m.events.n = 0
+            if m.tick % 100 == 0 {
+                m.read(mut out)
+                hash = fnv(hash, out)
+            }
+        }
+        std.sys.Stdio.write_out("$seed ${m.tick} ${m.score[0]}-${m.score[1]} ${std.text.fmt_hex_u64(hash, 16)}\n")?
+    }
+}

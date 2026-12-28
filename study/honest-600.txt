@@ -1,0 +1,11 @@
+600 matches, 120 futures at half-time, half of them with random tactics. Chance that the home team wins:
+  forecast   1% to   3% | mean   1.6% | came true   0.8% ±2.3 | 120 matches
+  forecast   3% to  17% | mean   9.4% | came true   7.5% ±5.2 | 120 matches
+  forecast  17% to  28% | mean  22.3% | came true  23.3% ±7.5 | 120 matches
+  forecast  28% to  72% | mean  44.9% | came true  50.0% ±8.5 | 120 matches
+  forecast  72% to  98% | mean  87.3% | came true  90.0% ±5.8 | 120 matches
+error of the forecast (Brier, 0 is perfect): 0.414; only the average of all matches 0.666; only who leads at half-time 0.437
+PASS the forecast: z win 0.88, draw -0.53, loss -0.24; chi-square 3.3
+PASS the planted overconfident forecast is found: z win 2.13, draw -1.91, loss 0.38; chi-square 73.1
+828 s
+exit 0

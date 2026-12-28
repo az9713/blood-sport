@@ -1,0 +1,20 @@
+// The patched original, read out in the shared layout.
+import { Match } from '../out/ref/match.js'; import { path, R } from '../out/ref/ball.js'; import { CLUBS } from '../out/ref/data.js'; import * as Y from './layout.mjs';
+import fs from 'node:fs'; const SUR = fs.readFileSync(new URL('../out/ref/data.js', import.meta.url), 'utf8').match(/SUR = '([^']+)'/)[1].split(' ');
+const id = p => p ? p.id : -1, n = v => v == null || v === false ? 0 : v === true ? 1 : v;
+export class Ref {
+  constructor(c) { this.m = new Match({ ...c, clubs: [CLUBS[c.a], CLUBS[c.b]] }); this.wet = c.wet; this.sq = new Map(); for (const T of this.m.teams) { T.xi.forEach((p, i) => this.sq.set(p.a, i)); T.bench.forEach((a, i) => this.sq.set(a, 11 + i)); } this.f = new Float64Array(Y.LEN); }
+  step(i) { this.m.step(i && { ...i, to: i.to >= 0 ? this.m.all[i.to] : null }); }
+  subs(t) { this.m.subs(t); }
+  read() { const m = this.m, f = this.f, b = m.ball, s = m.shot, r = m.rs, P = m.pens, S = Math.max(0, 0);
+    const g = [m.tick, m.t, m.clock, m.added, m.half, Y.STATE.indexOf(m.state), ...m.score, m.dir[0], id(m.owner), n(m.hold), id(m.last), id(m.target), id(m.ctrl), m.noTouch ? id(m.noTouch.p) : -1, m.noTouch ? m.noTouch.until : 0, m.rnd.n, m.gt ?? 0, id(m.scorer), m.kick1, m.backpass ?? -1, m.lock, n(!!m.lead), m.lead?.x ?? 0, m.lead?.z ?? 0, m.passing?.t ?? -1, n(!!s), s?.t ?? 0, s ? id(s.p) : 0, s?.at ?? 0, s?.xg ?? 0, s?.z ?? 0, s?.x ?? 0, n(!!m.adv), m.adv?.until ?? 0, m.teams[0].subs, m.teams[1].subs, n(!!P), ...(P ? [...P.n, ...P.s, P.turn] : [0, 0, 0, 0, 0]), n(!!r), ...(r ? [Y.RS.indexOf(r.type), r.t, r.x, r.z, r.at, id(r.taker), r.min, n(r.ready)] : [0, 0, 0, 0, 0, 0, 0, 0]), ...m.line, m.stick ?? Y.NIL,
+      m.ref.x, m.ref.z, m.ref.vx, m.ref.vz, m.ref.h, n(!!m.ref.act), m.ref.act?.t ?? 0, m.ref.act ? (m.ref.act.card === 'yellow' ? 1 : 2) : 0, b.x, b.y, b.z, b.vx, b.vy, b.vz, b.wx, b.wy, b.wz, ...m.stats.flatMap(q => Y.STAT.map(k => q[k]))];
+    if (g.length !== Y.GN) throw Error('layout ' + g.length + ' ' + Y.GN); f.set(g);
+    m.all.forEach((p, i) => { const a = p.act; f.set([p.x, p.z, p.vx, p.vz, p.h, p.sta, p.yellow, n(p.out), a ? Y.ACTS.indexOf(a.n) : -1, a ? a.t : 0, a ? n(a.mirror) : 0, a?.kind ? Y.KIND.indexOf(a.kind) : -1, p.tx, p.tz, p.sp, p.think, p.run, p.own, p.err, p.face ?? Y.NIL, Y.JOB.indexOf(p.job ?? null), n(m.off.has(p)), this.sq.get(p.a), n(!!p.input)], Y.GN + i * Y.PN); }); return f; }
+  events() { const ix = Y.EV, o = this.m.events.map(e => { const v = [ix.indexOf(e.type), id(e.p), -1, 0, 0, 0, 0]; if (v[0] < 0) throw Error('event ' + e.type);
+      switch (e.type) { case 'pass': case 'kick': v[2] = id(e.to); v[3] = e.v; break; case 'shot': v[3] = e.v; v[4] = e.xg; v[5] = n(e.head); break; case 'bounce': case 'post': case 'net': v[3] = e.v; v[4] = e.x; v[5] = e.z; break; case 'block': case 'save': v[3] = e.v; break; case 'tackle': v[3] = n(e.slide); break; case 'miss': v[3] = e.xg; v[4] = n(e.near); break;
+        case 'goal': v[2] = e.t; v[3] = n(e.own); v[4] = e.xg ?? 0; v[5] = this.m.goals.at(-1).min; break; case 'whistle': v[3] = Y.WHY.indexOf(e.why); break; case 'foul': v[2] = id(e.o); v[3] = n(e.pen); v[4] = e.x; v[5] = e.z; break; case 'card': v[3] = Y.CARD.indexOf(e.card); break; case 'restart': v[2] = e.team; v[3] = Y.RS.indexOf(e.kind); break;
+        case 'added': v[3] = e.min; break; case 'pen': v[2] = e.t; v[3] = n(e.ok); break; case 'sub': v[2] = e.t; v[3] = this.sq.get(e.off); v[4] = this.sq.get(e.on); break; case 'advantage': v[2] = e.t; break; case 'ready': v[3] = Y.RS.indexOf(e.kind); break; } return v; }); this.m.events.length = 0; return o; }
+  squad() { return [0, 1].flatMap(t => { const by = [...this.sq.keys()], own = by.slice(t * 18, t * 18 + 18); return own.flatMap(a => [SUR.indexOf(a.name), a.num, Y.ROLE.indexOf(a.role), a.pace, a.pass, a.shot, a.tackle, a.touch, a.head, a.gk, a.look.face, a.look.skin, a.look.hair, a.look.hairTone, a.look.h, a.look.boots, n(a.look.left)]); }); }
+  land() { const m = this.m; if (m.owner || !(m.ball.y > 1.2)) return null; const e = path(m.ball, 3.5, 3, m.wet).find(q => q.y < R + .12); return e ? [e.x, e.z] : null; }
+}

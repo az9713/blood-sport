@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Football with an AI coach: brainstorm</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--text:#e2e8f0;--soft:#cbd5e1;--muted:#94a3b8;--orange:#fb923c;--teal:#2dd4bf}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--soft);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main,header{max-width:900px;margin:0 auto;padding:0 20px}
+header{padding-top:48px}
+h1,h2,h3{color:var(--text);line-height:1.25;text-wrap:balance}
+h1{font-size:2.1rem;margin:0 0 12px}
+h2{font-size:1.45rem;margin:56px 0 12px;padding-top:20px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:28px 0 8px}
+p,li{max-width:70ch}
+li{margin:4px 0}
+strong{color:var(--text)}
+a{color:var(--teal)}
+a:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+code{font:0.88em ui-monospace,Consolas,monospace;background:var(--card);padding:1px 5px;border-radius:4px;color:var(--text)}
+.lead{font-size:1.15rem;color:var(--text)}
+.status{color:var(--muted);font-size:.95rem}
+nav ul{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:20px 0 0;list-style:none;font-size:.95rem}
+.scroll{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:.95rem}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--text);background:var(--card)}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0;margin:18px 0;list-style:none;counter-reset:s}
+.flow li{background:var(--card);border-radius:8px;padding:14px;margin:0;counter-increment:s;font-size:.95rem}
+.flow b{display:block;color:var(--text);margin-bottom:4px}
+.flow b::before{content:counter(s) ". "}
+.opus b{color:var(--orange)}.blood b{color:var(--teal)}
+.hi{background:#13283a;border:1px solid var(--teal);border-radius:12px;padding:4px 24px 12px;margin:48px 0}
+.hi h2{border-top:0;margin-top:0}
+.key{font-size:.9rem;color:var(--muted)}
+.key .o{color:var(--orange)}.key .b{color:var(--teal)}
+footer{max-width:900px;margin:56px auto 0;padding:20px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+@media(max-width:760px){.flow{grid-template-columns:1fr 1fr}h1{font-size:1.7rem}}
+@media(max-width:440px){.flow{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<p class="status"><a href="play/">Play the game</a> · <a href="report.html">Study report</a> · <a href="diary/report-tactics.html">Tactics</a> · <a href="diary/mistakes-port.html">Mistakes in the rules</a> · <a href="diary/mistakes-coach.html">Mistakes in the coach server</a> · <a href="brainstorm.html">Plan</a> · <a href="https://github.com/az9713/blood-sport">Code</a></p>
+<h1>Football with an AI coach, built in Blood</h1>
+<p class="lead">You play football against a team that Claude Opus coaches. Opus suggests tactics. Blood tests each tactic by playing the rest of the match many times, and the team uses the best one.</p>
+<p class="status">Plan and idea log of 2026-12-27.</p>
+<nav aria-label="Sections"><ul>
+<li><a href="#open">Open decisions</a></li><li><a href="#features">Blood for agents</a></li><li><a href="#loop">How it works</a></li><li><a href="#workshop">Coach's workshop</a></li><li><a href="#race">Language race</a></li><li><a href="#not">What it is not</a></li><li><a href="#model">Model and cost</a></li><li><a href="#proof">Proof</a></li><li><a href="#risks">Risks</a></li><li><a href="#steps">Steps</a></li><li><a href="#log">Idea log</a></li>
+</ul></nav>
+</header>
+<main>
+<section class="hi" aria-labelledby="state"><h2 id="state">State on 2026-12-27: what is built</h2>
+<div class="scroll"><table>
+<tr><th>Step</th><th>State</th><th>Result</th></tr>
+<tr><td>1. Rules in Blood</td><td><strong>Built</strong></td><td>Equal to the original in every compared number, 200 of 200 matches in the last check. About 7 times as fast as the original JavaScript</td></tr>
+<tr><td>2. Forecast</td><td><strong>Built</strong></td><td>Tested with 1,200 matches. The second of two runs passed its rule</td></tr>
+<tr><td>3. Opus as coach</td><td><strong>Built</strong></td><td>Better than random tactics, worse than one fixed rule</td></tr>
+<tr><td>4. Coach's workshop</td><td>Not built</td><td></td></tr>
+<tr><td>5. Language race</td><td>Not started</td><td></td></tr>
+<tr><td>6. Measure the claims</td><td>In part</td><td>Speed, equality and the mistakes that the compiler found are in the <a href="report.html">study report</a>. The rest is not measured</td></tr>
+</table></div>
+<p>The text below is the plan from before and during the build. It is not changed, so some statements there are out of date.</p></section>
+
+<h2 id="open">Open decisions</h2>
+<div class="scroll"><table>
+<tr><th>Question</th><th>Suggestion</th></tr>
+<tr><td>Is the Coach's workshop in the first version?</td><td>No. Build it after the coach (step 4), because the game is useful without it</td></tr>
+<tr><td>What is the name of the game?</td><td>Not discussed yet</td></tr>
+</table></div>
+<h3>Decided</h3>
+<ul>
+<li><strong>We build the game now</strong>, and then test and show the features for agents, "for better or worse". There is no separate speed test first.</li>
+<li><strong>No extra cost.</strong> Opus runs only with your Claude subscription. The project does not use the paid API.</li>
+<li><strong>The language race is in the plan</strong>, as step 5.</li>
+<li><strong>The claims about Blood are measured after the game is built and tested</strong>, as step 6. Good and bad results are published.</li>
+</ul>
+
+<section class="hi" aria-labelledby="features">
+<h2 id="features">How the game shows and measures Blood for agents</h2>
+<p class="lead">An agent has an idea. Blood quickly tells it if the idea is legal, correct and useful.</p>
+<p>Opus works with Blood in three roles:</p>
+<div class="scroll"><table>
+<tr><th>Role of the agent</th><th>What happens</th><th>Where you see it</th></tr>
+<tr><td><strong>Builder</strong></td><td>Moves the match rules from JavaScript to Blood</td><td>Build diary</td></tr>
+<tr><td><strong>Inventor</strong></td><td>Writes a new tactic in Blood, corrects its mistakes and tests it</td><td>Coach's workshop</td></tr>
+<tr><td><strong>Coach</strong></td><td>Suggests tactics. Blood plays many matches to choose one</td><td>During a match</td></tr>
+</table></div>
+<h3>Each feature: shown and measured</h3>
+<p><strong>State: these are claims. None of them is measured in this game yet.</strong> We measure them after the game is built and tested, and we publish each result, good or bad. The build diary records its data from the first day, because we cannot collect it later.</p>
+<div class="scroll"><table>
+<tr><th>Blood feature</th><th>Role</th><th>How we show it</th><th>How we will measure it</th></tr>
+<tr><td><strong>Built-in help</strong><br><code>blood guide</code></td><td>Builder, inventor</td><td>The help page that Opus opened</td><td>Race: count the help pages read and the tactics that are correct</td></tr>
+<tr><td><strong>Errors as data</strong><br><code>--json</code></td><td>Inventor</td><td>The error and the correction, next to each other</td><td>Race: count the errors that Opus corrects at the next try</td></tr>
+<tr><td><strong>Find code quickly</strong><br><code>blood map</code>, <code>blood show</code></td><td>Builder</td><td>Diary: how often the agent used them</td><td>Diary: compare with the number of complete files that it read</td></tr>
+<tr><td><strong>Fast repeated checks</strong></td><td>Builder, inventor</td><td>Diary: tests that ran again and tests skipped</td><td>Change one function. Measure the time and the tests that run again</td></tr>
+<tr><td><strong>Functions list what they use</strong><br><code>needs</code></td><td>Inventor</td><td>Workshop: a refused tactic</td><td>A planted tactic that reads a file must be refused</td></tr>
+<tr><td><strong>Generated test cases</strong><br><code>blood test</code></td><td>Inventor</td><td>Workshop: the match situation that broke a tactic</td><td>A planted tactic with a hidden mistake must be found</td></tr>
+<tr><td><strong>Speed</strong></td><td>Coach</td><td>Match: win chance and matches played per second</td><td>Same matches in Blood and JavaScript, with equal results</td></tr>
+<tr><td><strong>WebAssembly</strong></td><td>Coach</td><td>The game runs in the browser</td><td>Same seed, same match in the tests and in the browser</td></tr>
+</table></div>
+<p><strong>Limit:</strong> other languages also have some of these features. These measurements only show how they work in Blood. Only the <a href="#race">language race</a> compares Blood with another language.</p>
+</section>
+
+<h2 id="loop">How it works</h2>
+<p>The base is an existing game, <a href="https://github.com/az9713/opus-5.6-football-game">Opus 5.6 Football</a>: 11 against 11, in the browser. Its rules are separate from its graphics, so Blood can replace the rules and the graphics can stay.</p>
+
+<h3>During a match, when play stops</h3>
+<ol class="flow">
+<li class="blood"><b>Report</b>The game sends the score, the time, tired players and shots.</li>
+<li class="opus"><b>Suggest</b>Opus returns three tactics, each with a reason.</li>
+<li class="blood"><b>Test</b>Blood refuses illegal tactics and plays the rest of the match many times with each legal one.</li>
+<li class="blood"><b>Use</b>The team changes to the best tactic. The screen shows the reason and the win chance.</li>
+</ol>
+<p class="key"><span class="o">Orange</span>: Opus. <span class="b">Green</span>: Blood.</p>
+<p><strong>Opus does not control the players.</strong> The game makes 60 decisions per second, and a language model needs seconds for one answer. The match continues while Opus thinks.</p>
+
+<h3>Who does what</h3>
+<div class="scroll"><table>
+<tr><th>Part</th><th>Made with</th><th>State</th></tr>
+<tr><td>Rules, ball, computer players</td><td>Blood, as WebAssembly in the page</td><td>To port: 523 dense lines of JavaScript</td></tr>
+<tr><td>Forecast ("Home wins 62%")</td><td>Blood</td><td>New</td></tr>
+<tr><td>Tactic settings: formation, pressing, substitutions</td><td>Blood</td><td>Formations exist in the data. The rest must be checked or added</td></tr>
+<tr><td>Coach</td><td>Claude Opus 5.6</td><td>New</td></tr>
+<tr><td>Small server that asks Claude Code for the tactics</td><td>Blood, on your PC</td><td>New</td></tr>
+<tr><td>Stadium, players, animation, sound</td><td>three.js, Blender models, JavaScript</td><td>Exists, stays the same</td></tr>
+</table></div>
+
+<h3>Ideas for later</h3>
+<ul>
+<li>Two models coach against each other, for example Opus against Haiku.</li>
+<li>A league table of models.</li>
+</ul>
+
+<h2 id="workshop">The Coach's workshop</h2>
+<p>A player does not see the <a href="#features">features that Blood has for agents</a>. The workshop shows them. Between matches, Opus writes a new tactic as a small Blood function.</p>
+<ol class="flow">
+<li class="opus"><b>Read</b>Opus reads the built-in help with <code>blood guide</code>.</li>
+<li class="opus"><b>Write</b>It writes the tactic. <code>blood check</code> reports mistakes, and Opus corrects them.</li>
+<li class="blood"><b>Check</b><code>blood test</code> checks rules such as "always 11 legal positions".</li>
+<li class="blood"><b>Play</b>Blood plays many matches. The team keeps the tactic only if it wins more often.</li>
+</ol>
+<p>The screen shows the real steps: the help page, the error, the correction and the results. Visitors see a recording, so it costs them nothing. During a match, Opus only chooses between tactics that are already tested.</p>
+<p><strong>A build diary</strong> does the same for the whole project. It is a page with counts from the logs: help pages read, errors found by the compiler, corrections, and tests skipped.</p>
+
+<h2 id="race">The language race: Blood against JavaScript</h2>
+<p>The game shows that an agent <em>can</em> work in Blood. It does not show that Blood is better for agents. The race measures that. It is possible because the same match rules will exist in both languages.</p>
+<ol class="flow">
+<li class="opus"><b>Same task</b>Opus gets the same 10 tactic tasks in Blood and in JavaScript.</li>
+<li class="opus"><b>Work alone</b>Each run starts new, with no memory of other runs.</li>
+<li class="blood"><b>Hidden tests</b>Tests that Opus does not see decide if the tactic is correct.</li>
+<li class="blood"><b>Publish</b>We publish all runs, also if JavaScript wins.</li>
+</ol>
+<h3>What we count</h3>
+<ul>
+<li>Correct tactics at the end, and correct tactics at the first try</li>
+<li>Attempts, tokens and time</li>
+<li>Mistakes found by the language tools, and mistakes found only by the hidden tests</li>
+<li>Blood only: how often Opus read the built-in help</li>
+</ul>
+<h3>Rules for a fair race</h3>
+<ul>
+<li>Same model, task text, time limit and hidden tests. Each task describes exact behavior, so "correct" does not depend on luck in a match.</li>
+<li>Each language uses its normal tools and its own documents. No internet access for the agent's code.</li>
+<li>The hidden tests accept a correct example in each language and refuse a planted wrong one, before the race starts.</li>
+<li>We fix the tasks and the counting rules before the first run, and we do not change them later.</li>
+</ul>
+<h3>Size</h3>
+<div class="scroll"><table>
+<tr><th>Part</th><th>Runs</th><th>Then</th></tr>
+<tr><td>Trial</td><td>2 tasks, 2 languages, 1 run each: 4 runs</td><td>Stop. Report how much of the plan limits it used, and ask you</td></tr>
+<tr><td>Full race</td><td>10 tasks, 2 languages, 3 runs each: 60 runs</td><td>Only after your yes. It can be divided over several days</td></tr>
+</table></div>
+<p><strong>What the result can mean:</strong> Opus has probably seen far more JavaScript than Blood in its training, so this is a hard test for Blood. The result is valid for this game, these tasks and this model only. It cannot show that Blood is the "first language for agents".</p>
+
+<h2 id="not">What it is NOT</h2>
+<ul>
+<li><strong>Not a game made fully in Blood.</strong> The graphics stay in three.js.</li>
+<li><strong>Not better graphics.</strong> The game looks the same, with new panels.</li>
+<li><strong>Not a language model that plays football.</strong> Opus is the coach only.</li>
+<li><strong>Not live Opus on the public page.</strong> That page shows recorded matches.</li>
+<li><strong>Not proof that Blood is the first or best language for agents.</strong> The race compares it with JavaScript only, on 10 small tasks.</li>
+<li><strong>Not a safe box for unknown code.</strong> Blood is early pre-alpha, and its ownership checker has known gaps. Code that Opus writes runs in a container.</li>
+<li><strong>Not a change to the original game.</strong> Its repository stays the same.</li>
+</ul>
+
+<h2 id="model">How to run the model, and the cost</h2>
+<div class="scroll"><table>
+<tr><th>Option</th><th>Cost</th><th>Use</th></tr>
+<tr><td><strong>Recorded matches</strong></td><td>Free for visitors</td><td>The public page. The same seed, key presses and saved tactics replay the match</td></tr>
+<tr><td><strong>Live Opus with your subscription</strong> (chosen). A small server on your PC runs <code>claude -p</code></td><td>No extra charge. It uses the limits of your plan</td><td>Your own live matches, on your PC only</td></tr>
+<tr><td><strong>Live Opus with the Claude API</strong></td><td>Can cost extra</td><td>Not used</td></tr>
+<tr><td><strong>Claude artifact</strong></td><td>Uses each viewer's own Claude plan</td><td>Possible later. Not tested with this game</td></tr>
+<tr><td><strong>Local model</strong> (<code>gemma4:e4b</code>)</td><td>Free</td><td>Tests. Probably slow</td></tr>
+</table></div>
+<p>The public page cannot use your subscription or a private API key. Anthropic <a href="https://code.claude.com/docs/en/legal-and-compliance">does not permit</a> an app to serve other people through your plan, and anyone could copy a key from the page.</p>
+<p>Project 10 already ran Opus in this way, with no API key and no extra charge. The <a href="https://support.claude.com/en/articles/15036540">Claude help page</a> (dated 30 October 2026) says that <code>claude -p</code>, signed in with a Claude plan, still draws from the subscription limits. A planned change to a separate credit is paused, so we check this page again before the Opus runs. We have not measured how long one answer takes.</p>
+<h3>How we prevent extra cost</h3>
+<p>Before each group of Opus runs, a check must pass. If one point fails, nothing starts:</p>
+<ul>
+<li>Claude Code uses the subscription login, and no API key is set.</li>
+<li>Extra usage is off in the Claude account. You confirm this on the usage page.</li>
+<li>The number of runs has a fixed maximum.</li>
+</ul>
+<p>During the runs, the program stops at the first message that a plan limit is reached or that extra usage is active. It does not try again by itself.</p>
+<p>Claude Code also shows a dollar amount for each run. That is a list price for comparison, not a charge. The runs do use your plan limits, so less is left for your other Claude work until the limits reset.</p>
+
+<h2 id="proof">How we prove that it works</h2>
+<h3>The rules are correct</h3>
+<p>The original JavaScript game is the judge. Both versions get the same seed and the same key presses. We compare positions, score and events at each step. The 30 tests of the original game must also pass.</p>
+<h3>Blood is fast</h3>
+<p>We time the same work in Blood and JavaScript, in the same browser. Work counts only if the results are equal. We publish the ratio, also if it is bad.</p>
+<h3>Opus helps</h3>
+<p>We play many matches with three coaches: Opus, a simple rule-based coach, and no coach. We publish the result, even if Opus does not help.</p>
+
+<h3>How many test matches are enough?</h3>
+<p><strong>100 matches for each tactic are too few for small differences.</strong> A win chance near 50% then has a statistical error of about 10 points up or down. So "41% to 53%" could be luck.</p>
+<div class="scroll"><table>
+<tr><th>Matches for each tactic</th><th>Error (95% range, near 50%)</th><th>JavaScript time for 3 tactics, full matches</th></tr>
+<tr><td>100</td><td>about ±10 points</td><td>about 8 minutes</td></tr>
+<tr><td>400</td><td>about ±5 points</td><td>about 32 minutes</td></tr>
+<tr><td>1,000</td><td>about ±3 points</td><td>about 80 minutes</td></tr>
+</table></div>
+<p>The times use one processor thread and complete matches. Late in a match, less time is left to play, so the work is smaller. This need for many matches is the best reason to use a fast language here.</p>
+
+<h2 id="risks">Risks and unknowns</h2>
+<div class="scroll"><table>
+<tr><th>Risk</th><th>What we do</th></tr>
+<tr><td><strong>Blood may not be fast enough in the browser.</strong> We have no measurement</td><td>Step 1 measures it. The result is published, also if JavaScript is faster</td></tr>
+<tr><td><strong>Small number differences grow.</strong> Functions such as sine can differ in the last digit</td><td>Both versions use the same math functions in the comparison</td></tr>
+<tr><td><strong>Tactics may have little effect</strong> in this game</td><td>Before we connect Opus, we test if extreme tactics change the results</td></tr>
+<tr><td><strong>The original game has an open problem:</strong> teams score about three times their expected goals</td><td>The port copies this behavior first. We correct it later, if you want</td></tr>
+<tr><td><strong>The race can use a large part of your plan limits.</strong> We have no measurement</td><td>A trial of 4 runs first, then your decision</td></tr>
+<tr><td><strong>The project can grow too large</strong></td><td>Each step ends with something to show, and we can stop there</td></tr>
+</table></div>
+
+<h3>Measured on 2026-12-27</h3>
+<ul>
+<li>All 30 tests of the original game pass.</li>
+<li>Two runs with the same seeds gave the same match statistics.</li>
+<li>JavaScript plays matches about 404 times faster than real time. One full match takes about 1.6 seconds. This is one run of two matches.</li>
+<li>We found no football game in the community list of 3,669 Blood projects that we saved.</li>
+</ul>
+
+<h2 id="steps">Suggested steps</h2>
+<div class="scroll"><table>
+<tr><th>Step</th><th>Result</th><th>Uses Opus in the game</th></tr>
+<tr><td>1. Rules in Blood</td><td>The same game, with Blood inside, equal to the original. The speed of both versions is measured here</td><td>No</td></tr>
+<tr><td>2. Forecast</td><td>Live win chance on the screen</td><td>No</td></tr>
+<tr><td>3. Opus as coach</td><td>Live on your PC, recorded on the public page</td><td>Yes</td></tr>
+<tr><td>4. Coach's workshop</td><td>Opus writes tactics in Blood</td><td>Yes</td></tr>
+<tr><td>5. Language race</td><td>The same tactic tasks in Blood and JavaScript, first a trial of 4 runs</td><td>Yes</td></tr>
+<tr><td>6. Measure the claims</td><td>A result for each Blood feature in the table: confirmed, not confirmed or not clear</td><td>No, it uses the saved logs</td></tr>
+</table></div>
+
+<h2 id="log">Idea log</h2>
+<div class="scroll"><table>
+<tr><th>Idea</th><th>State</th></tr>
+<tr><td>SQLite in Blood</td><td>Set aside. Blood already comes with its own version, <code>bsqlite</code></td></tr>
+<tr><td>Photo editor, spreadsheet, Game Boy emulator, small Blender, small browser</td><td>Not chosen</td></tr>
+<tr><td>A plain copy of the football game in Blood</td><td>Weak. Players would see no difference</td></tr>
+<tr><td>Football game with a live forecast</td><td>In the idea</td></tr>
+<tr><td>Opus or another model inside the game</td><td>Your request. In the idea, as the coach</td></tr>
+<tr><td>Pay for the Claude API</td><td>Rejected. Your subscription runs Opus on your PC</td></tr>
+<tr><td>Race between Blood and JavaScript</td><td>Accepted, step 5</td></tr>
+<tr><td>Show Blood's features for agents</td><td>Your question. In the idea, as the workshop and the build diary</td></tr>
+</table></div>
+
+</main>
+<footer>Sources: <a href="https://github.com/az9713/opus-5.6-football-game">Opus 5.6 Football</a>, <a href="https://code.claude.com/docs/en/legal-and-compliance">Claude Code rules</a>, <a href="https://github.com/anomalyco/blood">Blood</a>.</footer>
+</body>
+</html>

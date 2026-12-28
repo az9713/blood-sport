@@ -1,0 +1,11 @@
+/// The program. `http` at v0.0.25 locks only with all six of its capabilities, also those that this server
+/// does not use (.Random). `.Env` and `.Stdio` are for this program.
+Package {
+    name: "coach"
+    entry: "coach.main"
+    caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler, .Env, .Stdio]
+    deps: [
+        Dep { name: "advice", caps: [] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+}

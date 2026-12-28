@@ -1,0 +1,7 @@
+/// The rules of a football game: one WebAssembly module without imports, and a native program.
+Package {
+    name: "football"
+    entry: "football.main"
+    caps: [.Env, .Stdio]
+    ffi: Ffi { symbols: ["fb_*"] }
+}

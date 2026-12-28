@@ -1,0 +1,6 @@
+node_modules/
+/out/
+/coach/out/
+__pycache__/
+# a test match with random tactics
+/rec/trial.json

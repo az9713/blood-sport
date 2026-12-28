@@ -1,0 +1,13 @@
+namespace fmath;
+
+@export("f_sin")
+pub fn sin(a: f64) -> f64 { std.f64.sin(a) }
+@export("f_cos")
+pub fn cos(a: f64) -> f64 { std.f64.cos(a) }
+@export("f_atan2")
+pub fn atan2(y: f64, x: f64) -> f64 { std.f64.atan2(y, x) }
+@export("f_exp")
+pub fn exp(a: f64) -> f64 { std.f64.exp(a) }
+@export("f_pow")
+pub fn pow(a: f64, b: f64) -> f64 { std.f64.pow(a, b) }
+pub fn root() {}

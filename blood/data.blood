@@ -1,0 +1,246 @@
+/// Random numbers, the sort, the clubs and their squads.
+namespace football
+
+/// The random generator (mulberry32). `n` counts the calls.
+@derive(Copy)
+@repr(C)
+pub struct Rng {
+    pub s: u32
+    pub n: u32 = 0
+}
+
+/// The next number in 0..1. The generator is defined on 32 bits, so it wraps on purpose.
+@overflow(wrap)
+pub fn Rng.next(mut r: Rng) -> f64 {
+    r.n += 1
+    r.s += 0x6D2B79F5
+    let t = (r.s ^ (r.s >> 15)) * (1 | r.s)
+    t = (t + (t ^ (t >> 7)) * (61 | t)) ^ t
+    (t ^ (t >> 14)).to_f64() / 4294967296.0
+}
+
+/// Binary insertion. The number and order of calls of `cmp` are part of the behaviour: some
+/// comparators use the random generator.
+pub fn isort<T: Copy>(mut xs: [T], n: u64, cmp: (T, T) -> f64) {
+    for i in 1..n {
+        let x = xs[i]
+        let lo: u64 = 0
+        let hi = i
+        while lo < hi {
+            let k = (lo + hi) / 2
+            if cmp(x, xs[k]) < 0.0 { hi = k } else { lo = k + 1 }
+        }
+        let j = i
+        while j > lo {
+            xs[j] = xs[j - 1]
+            j -= 1
+        }
+        xs[lo] = x
+    }
+}
+
+@derive(Copy, Eq, std.EnumTag)
+@repr(u8)
+pub enum Role { Gk, Lb, Cb, Rb, Dm, Cm, Lm, Rm, Lw, Rw, St }
+
+pub fn Role.is_back(r: Role) -> bool { r is .Lb | .Cb | .Rb }
+pub fn Role.is_full_back(r: Role) -> bool { r is .Lb | .Rb }
+pub fn Role.is_mid(r: Role) -> bool { r is .Dm | .Cm | .Lm | .Rm }
+pub fn Role.is_winger(r: Role) -> bool { r is .Lw | .Rw }
+pub fn Role.is_forward(r: Role) -> bool { r is .St | .Lw | .Rw }
+
+/// A place in a formation: up the pitch and across it, both -1 to 1.
+@derive(Copy)
+pub struct Place { pub role: Role, pub x: f64, pub z: f64 }
+
+const F433: [Place; 11] = [
+    Place { role: .Gk, x: -1.0, z: 0.0 }
+    Place { role: .Lb, x: -0.55, z: -0.78 }
+    Place { role: .Cb, x: -0.66, z: -0.26 }
+    Place { role: .Cb, x: -0.66, z: 0.26 }
+    Place { role: .Rb, x: -0.55, z: 0.78 }
+    Place { role: .Cm, x: -0.05, z: -0.42 }
+    Place { role: .Dm, x: -0.28, z: 0.0 }
+    Place { role: .Cm, x: -0.05, z: 0.42 }
+    Place { role: .Lw, x: 0.5, z: -0.76 }
+    Place { role: .St, x: 0.62, z: 0.0 }
+    Place { role: .Rw, x: 0.5, z: 0.76 }
+]
+const F442: [Place; 11] = [
+    Place { role: .Gk, x: -1.0, z: 0.0 }
+    Place { role: .Lb, x: -0.55, z: -0.78 }
+    Place { role: .Cb, x: -0.66, z: -0.26 }
+    Place { role: .Cb, x: -0.66, z: 0.26 }
+    Place { role: .Rb, x: -0.55, z: 0.78 }
+    Place { role: .Lm, x: 0.05, z: -0.78 }
+    Place { role: .Cm, x: -0.15, z: -0.25 }
+    Place { role: .Cm, x: -0.15, z: 0.25 }
+    Place { role: .Rm, x: 0.05, z: 0.78 }
+    Place { role: .St, x: 0.58, z: -0.22 }
+    Place { role: .St, x: 0.62, z: 0.22 }
+]
+const F352: [Place; 11] = [
+    Place { role: .Gk, x: -1.0, z: 0.0 }
+    Place { role: .Cb, x: -0.64, z: -0.45 }
+    Place { role: .Cb, x: -0.68, z: 0.0 }
+    Place { role: .Cb, x: -0.64, z: 0.45 }
+    Place { role: .Lm, x: -0.05, z: -0.86 }
+    Place { role: .Cm, x: -0.05, z: -0.38 }
+    Place { role: .Dm, x: -0.28, z: 0.0 }
+    Place { role: .Cm, x: -0.05, z: 0.38 }
+    Place { role: .Rm, x: -0.05, z: 0.86 }
+    Place { role: .St, x: 0.58, z: -0.2 }
+    Place { role: .St, x: 0.62, z: 0.2 }
+]
+const BENCH: [Role; 7] = [.Gk, .Cb, .Lb, .Cm, .Dm, .Rw, .St]
+
+/// The place of player `i` in formation `form`: 0 = 4-3-3, 1 = 4-4-2, 2 = 3-5-2.
+pub fn place_of(form: u64, i: u64) -> Place {
+    match form {
+        0 => F433[i]
+        1 => F442[i]
+        _ => F352[i]
+    }
+}
+
+/// The formation of each club.
+const FORM: [u64; 6] = [0, 1, 0, 2, 1, 0]
+
+/// How a team plays. The original has no tactics: with `Tactic.of` every rule gives its numbers.
+@derive(Copy)
+@repr(C)
+pub struct Tactic {
+    pub form: u64
+    /// Below 1 the team waits, above 1 more players go to the ball.
+    pub press: f64 = 1.0
+    /// Metres forward when the other team has the ball.
+    pub line: f64 = 0.0
+    /// Multiplies the distance across the pitch in attack.
+    pub width: f64 = 1.0
+    /// How much the team accepts a pass that can fail.
+    pub risk: f64 = 1.0
+    /// Multiplies the value of a shot.
+    pub shoot: f64 = 1.0
+}
+
+/// The tactic of club `c`.
+pub fn Tactic.of(c: u64) -> Tactic { Tactic { form: FORM[c] } }
+
+/// The same tactic with each value moved into its range.
+pub fn Tactic.limited(x: Tactic) -> Tactic {
+    Tactic {
+        form: if x.form > 2 { 2 } else { x.form }
+        press: limit(x.press, 0.0, 2.0, 1.0)
+        line: limit(x.line, -10.0, 10.0, 0.0)
+        width: limit(x.width, 0.7, 1.3, 1.0)
+        risk: limit(x.risk, 0.0, 2.0, 1.0)
+        shoot: limit(x.shoot, 0.5, 2.0, 1.0)
+    }
+}
+
+/// `v` moved into lo..hi. NaN has no nearest limit, so it becomes `usual`.
+priv fn limit(v: f64, lo: f64, hi: f64, usual: f64) -> f64 { if v.is_nan() { usual } else { clamp(v, lo, hi) } }
+
+/// How many players go to the ball together with the nearest one.
+pub fn Tactic.helpers(x: Tactic) -> u64 { ((x.press - 1.0) * 2.0 + 0.5).floor().maximum(0.0).to_u64() }
+
+/// Does one more player stand between the ball and the goal?
+pub fn Tactic.covers(x: Tactic) -> bool { x.press >= 1.0 }
+
+/// Does the team leave an opponent alone who is `af` up the pitch? With press 0 it waits until 10 m
+/// inside its own half, with press 1 it never waits.
+pub fn Tactic.waits(x: Tactic, af: f64) -> bool { x.press < 1.0 && af > -10.0 + 62.5 * x.press }
+
+/// The quality of each club.
+const QUALITY: [f64; 6] = [82.0, 80.0, 84.0, 79.0, 77.0, 81.0]
+const SURNAMES: u64 = 50
+
+/// A footballer. `name` is a number in the list of surnames, which the page has.
+@derive(Copy)
+@repr(C)
+pub struct Man {
+    pub name: u64 = 0
+    pub num: u64 = 0
+    pub role: Role = .Gk
+    pub left: bool = false
+    pub pace: f64 = 0.0
+    pub pass: f64 = 0.0
+    pub shot: f64 = 0.0
+    pub tackle: f64 = 0.0
+    pub touch: f64 = 0.0
+    pub head: f64 = 0.0
+    pub gk: f64 = 0.0
+    pub face: u64 = 0
+    pub skin: f64 = 0.0
+    pub hair: u64 = 0
+    pub hair_tone: f64 = 0.0
+    pub h: f64 = 0.0
+    pub boots: u64 = 0
+}
+
+/// The first choice of shirt number, or 0.
+priv fn shirt(r: Role) -> u64 {
+    match r {
+        .Gk => 1
+        .Rb => 2
+        .Lb => 3
+        .Dm => 6
+        .Rw | .Rm => 7
+        .Lw | .Lm => 11
+        _ => 0
+    }
+}
+
+/// An ability near the quality `q`, moved by `by`.
+priv fn ability(mut r: Rng, q: f64, by: f64) -> f64 {
+    let v = (q + by + (r.next() - 0.5) * 14.0 + 0.5).floor()
+    (40.0f64).maximum((97.0f64).minimum(v))
+}
+
+priv fn six(mut r: Rng) -> u64 { (r.next() * 6.0).floor().to_u64() }
+
+/// The 11 players and the 7 on the bench of club `c`.
+pub fn squad(c: u64, mut r: Rng, mut men: [Man]) {
+    let names: [u64; 50] = [0; 50]
+    for i in 0..SURNAMES { names[i] = i }
+    isort(mut names, SURNAMES) { _, _ => r.next() - 0.5 }
+    let q = QUALITY[c]
+    let used: [bool; 32] = [false; 32]
+    for i in 0..18 {
+        let role = if i < 11 { place_of(FORM[c], i).role } else { BENCH[i - 11] }
+        let num = shirt(role)
+        if num == 0 || used[num] {
+            num = match role {
+                .Cb => 4
+                .St => 9
+                _ => 8
+            }
+            while used[num] { num += 1 }
+        }
+        used[num] = true
+        let mid = role.is_mid()
+        let fw = role.is_forward()
+        let df = role.is_back()
+        let tall = role is .Gk | .Cb
+        // The fields are in the order of the random calls.
+        men[i] = Man {
+            name: names[i]
+            num
+            role
+            pace: ability(mut r, q, if fw || role is .Lb | .Rb | .Lm | .Rm { 5.0 } else { -4.0 })
+            pass: ability(mut r, q, if mid { 5.0 } else { -2.0 })
+            shot: ability(mut r, q, if fw { 6.0 } else if df { -16.0 } else { -4.0 })
+            tackle: ability(mut r, q, if df || role is .Dm { 6.0 } else { -14.0 })
+            touch: ability(mut r, q, if fw || mid { 4.0 } else { -4.0 })
+            head: ability(mut r, q, if role is .Cb | .St { 6.0 } else { -5.0 })
+            gk: if role is .Gk { ability(mut r, q, 3.0) } else { 20.0 }
+            face: six(mut r)
+            skin: r.next()
+            hair: six(mut r)
+            hair_tone: r.next()
+            h: 0.955 + r.next() * 0.085 + if tall { 0.025 } else { 0.0 }
+            boots: six(mut r)
+            left: r.next() < 0.22
+        }
+    }
+}

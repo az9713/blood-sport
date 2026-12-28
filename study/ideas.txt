@@ -1,0 +1,13 @@
+30 situations. Without a coach: 1.24 points for each match. Points gained against no change, with the 95% interval:
+  random, best of 3                  +0.336 ±0.113
+  Opus, best of 3                    +0.510 ±0.122
+  rule: press 2, line 10             +0.758 ±0.181
+One suggestion without the selection:
+  random                             +0.046 ±0.073
+  Opus                               +0.169 ±0.066
+Differences:
+  Opus minus random (main result)    +0.174 ±0.091
+  Opus minus rule                    -0.248 ±0.095
+RESULT: Opus is better than random tactics
+changed the tactic: random 45 of 60, Opus 28 of 30; 950 s
+exit 0

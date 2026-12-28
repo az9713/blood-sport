@@ -1,0 +1,1052 @@
+{
+ "0": {
+  "tactics": [
+   {
+    "name": "Controlled high press 4-3-3",
+    "why": "Win the ball higher up with a moderate press and line, keeping enough stamina for 90 minutes. Slightly wide attack stretches their 4-4-2.",
+    "form": 0,
+    "press": 1.3,
+    "line": 3,
+    "width": 1.1,
+    "risk": 1.1,
+    "shoot": 1
+   },
+   {
+    "name": "Midfield overload 3-5-2",
+    "why": "Five midfielders outnumber their four. Safer passing keeps possession, saves stamina and waits for better chances.",
+    "form": 2,
+    "press": 1,
+    "line": 0,
+    "width": 1,
+    "risk": 0.7,
+    "shoot": 0.8
+   },
+   {
+    "name": "Compact block and fast counter 4-4-2",
+    "why": "Sit deeper and save stamina, then attack the space behind their defence with direct passes, runs and earlier shots.",
+    "form": 1,
+    "press": 0.7,
+    "line": -4,
+    "width": 0.9,
+    "risk": 1.5,
+    "shoot": 1.3
+   }
+  ],
+  "ms": 7027
+ },
+ "1": {
+  "tactics": [
+   {
+    "name": "Controlled high press",
+    "why": "Win the ball higher up with a moderate press and line, while keeping enough stamina for the last 74 minutes.",
+    "form": 0,
+    "press": 1.35,
+    "line": 4,
+    "width": 1.05,
+    "risk": 1.2,
+    "shoot": 1.1
+   },
+   {
+    "name": "Midfield overload, patient",
+    "why": "Five midfielders outnumber their 4-4-2 in the centre. Safer passes gain possession, and later shots give better chances.",
+    "form": 2,
+    "press": 1,
+    "line": 1,
+    "width": 1.1,
+    "risk": 0.75,
+    "shoot": 0.8
+   },
+   {
+    "name": "Deep block, fast counter",
+    "why": "A low line and light press save stamina and draw them forward, then risky passes and runs attack the space behind.",
+    "form": 1,
+    "press": 0.7,
+    "line": -5,
+    "width": 1.15,
+    "risk": 1.6,
+    "shoot": 1.3
+   }
+  ],
+  "ms": 6953
+ },
+ "2": {
+  "tactics": [
+   {
+    "name": "High press, wide 4-3-3",
+    "why": "Stamina is 97%, so press hard and win the ball high. Width attacks the space outside their back three, with more risk to create better chances.",
+    "form": 0,
+    "press": 1.7,
+    "line": 5,
+    "width": 1.25,
+    "risk": 1.5,
+    "shoot": 1.1
+   },
+   {
+    "name": "Direct 4-4-2, shoot early",
+    "why": "Two strikers run behind the three defenders. High risk and early shots raise the shot count, while normal press saves stamina for 59 minutes.",
+    "form": 1,
+    "press": 1.1,
+    "line": 2,
+    "width": 1.1,
+    "risk": 1.8,
+    "shoot": 1.6
+   },
+   {
+    "name": "Match midfield 3-5-2, patient",
+    "why": "Equal numbers in midfield to stop their shots and win possession. Moderate press and patient shooting aim for fewer but better chances.",
+    "form": 2,
+    "press": 1.35,
+    "line": 3,
+    "width": 0.9,
+    "risk": 1.1,
+    "shoot": 0.8
+   }
+  ],
+  "ms": 6177
+ },
+ "3": {
+  "tactics": [
+   {
+    "name": "Wide 4-3-3 high press",
+    "why": "We have the ball but few shots. A third forward, more width and more risk stretch their back three, and the high press wins the ball near their goal.",
+    "form": 0,
+    "press": 1.6,
+    "line": 4,
+    "width": 1.25,
+    "risk": 1.5,
+    "shoot": 1.3
+   },
+   {
+    "name": "Direct 4-4-2, early shots",
+    "why": "Keep the shape but turn 73% possession into shots: more runs behind the defence and earlier shooting, with a slightly deeper line against their counters.",
+    "form": 1,
+    "press": 1.1,
+    "line": -2,
+    "width": 1.1,
+    "risk": 1.8,
+    "shoot": 1.7
+   },
+   {
+    "name": "Compact 3-5-2 counter",
+    "why": "They create better chances on the break. Match their midfield, sit deeper to protect the space behind, save stamina and attack quickly through the centre.",
+    "form": 2,
+    "press": 0.8,
+    "line": -5,
+    "width": 0.9,
+    "risk": 1.3,
+    "shoot": 1.1
+   }
+  ],
+  "ms": 6294
+ },
+ "4": {
+  "tactics": [
+   {
+    "name": "Compact mid-block",
+    "why": "Protect the 1-0 lead: sit slightly deeper, keep the ball with safe passes, and shoot only from good positions.",
+    "form": 1,
+    "press": 0.9,
+    "line": -3,
+    "width": 0.95,
+    "risk": 0.6,
+    "shoot": 0.8
+   },
+   {
+    "name": "High press for the second goal",
+    "why": "Stamina is 95% with 29 minutes left, so spend it: win the ball high, keep them far from goal and look for 2-0.",
+    "form": 1,
+    "press": 1.6,
+    "line": 4,
+    "width": 1.05,
+    "risk": 1,
+    "shoot": 1.1
+   },
+   {
+    "name": "3-5-2 midfield control",
+    "why": "Five midfielders outnumber their 4-3-3 centre, raise our possession and limit their chances while two strikers stay a threat.",
+    "form": 2,
+    "press": 1.25,
+    "line": 0,
+    "width": 1.1,
+    "risk": 0.75,
+    "shoot": 1
+   }
+  ],
+  "ms": 6152
+ },
+ "5": {
+  "tactics": [
+   {
+    "name": "All-out press and early shots",
+    "why": "Three down with 98% stamina and 14 minutes left: spend it all. Win the ball high, run behind, and shoot on sight to raise shot volume.",
+    "form": 0,
+    "press": 2,
+    "line": 8,
+    "width": 1.1,
+    "risk": 1.7,
+    "shoot": 1.7
+   },
+   {
+    "name": "Wide overload with patient finishing",
+    "why": "We have 55% possession but only 0.08 xG. Stretch their back line with width and runs behind, and wait for better chances.",
+    "form": 0,
+    "press": 1.6,
+    "line": 5,
+    "width": 1.3,
+    "risk": 1.5,
+    "shoot": 0.9
+   },
+   {
+    "name": "Midfield control 3-5-2",
+    "why": "Five in midfield to win the ball back quickly and feed two strikers through the centre, with moderate risk to limit counters.",
+    "form": 2,
+    "press": 1.8,
+    "line": 3,
+    "width": 0.85,
+    "risk": 1.2,
+    "shoot": 1.3
+   }
+  ],
+  "ms": 6349
+ },
+ "6": {
+  "tactics": [
+   {
+    "name": "High press, win the ball back",
+    "why": "We have only 38% possession. A stronger press and higher line win the ball nearer their goal, with moderate risk to turn it into chances.",
+    "form": 0,
+    "press": 1.5,
+    "line": 4,
+    "width": 1.05,
+    "risk": 1.2,
+    "shoot": 1.2
+   },
+   {
+    "name": "Midfield control 3-5-2",
+    "why": "Five midfielders contest the centre and recover possession. Lower risk keeps passes safe, and normal pressing saves stamina for the 74 minutes left.",
+    "form": 2,
+    "press": 1.1,
+    "line": 1,
+    "width": 0.9,
+    "risk": 0.8,
+    "shoot": 1
+   },
+   {
+    "name": "Compact block, fast counters",
+    "why": "A deeper 4-4-2 protects against their possession and saves stamina. High risk sends two forwards behind their defence after we win the ball.",
+    "form": 1,
+    "press": 0.8,
+    "line": -4,
+    "width": 1.15,
+    "risk": 1.6,
+    "shoot": 1.4
+   }
+  ],
+  "ms": 6249
+ },
+ "7": {
+  "tactics": [
+   {
+    "name": "High press 4-3-3",
+    "why": "We trail with no shots and nearly full stamina. Win the ball high, attack with three forwards and shoot a little earlier.",
+    "form": 0,
+    "press": 1.7,
+    "line": 6,
+    "width": 1.1,
+    "risk": 1.3,
+    "shoot": 1.3
+   },
+   {
+    "name": "Direct 4-4-2 with early shots",
+    "why": "Solid back four stops their chances. Risky passes and runs behind the defence create shots, while normal press saves stamina.",
+    "form": 1,
+    "press": 1.1,
+    "line": 0,
+    "width": 1,
+    "risk": 1.8,
+    "shoot": 1.7
+   },
+   {
+    "name": "Patient wide 4-3-3",
+    "why": "Keep the ball with safer passes, stretch their 4-4-2 with width and wait for better shots. Moderate press lasts to the end.",
+    "form": 0,
+    "press": 1.3,
+    "line": 3,
+    "width": 1.25,
+    "risk": 0.7,
+    "shoot": 0.9
+   }
+  ],
+  "ms": 5700
+ },
+ "8": {
+  "tactics": [
+   {
+    "name": "High press overload",
+    "why": "Trailing with fresh legs: win the ball high, commit runners and create better chances than the first half gave us.",
+    "form": 0,
+    "press": 1.7,
+    "line": 6,
+    "width": 1.1,
+    "risk": 1.5,
+    "shoot": 1.1
+   },
+   {
+    "name": "Midfield control, patient finishing",
+    "why": "3-5-2 outnumbers their 4-4-2 in midfield. Keep the ball, limit their chances and wait for higher quality shots.",
+    "form": 2,
+    "press": 1.2,
+    "line": 2,
+    "width": 0.9,
+    "risk": 0.9,
+    "shoot": 0.8
+   },
+   {
+    "name": "Wide direct attack, early shots",
+    "why": "Stretch their back four with width, run behind often and raise shot volume, while a normal line guards against counters.",
+    "form": 1,
+    "press": 1.3,
+    "line": 0,
+    "width": 1.25,
+    "risk": 1.8,
+    "shoot": 1.6
+   }
+  ],
+  "ms": 5930
+ },
+ "9": {
+  "tactics": [
+   {
+    "name": "High press, wide attack",
+    "why": "Stamina is 95% with about 30 minutes left, so spend it. Win the ball high and attack the space outside their 3-5-2 back three.",
+    "form": 0,
+    "press": 1.7,
+    "line": 5,
+    "width": 1.2,
+    "risk": 1.3,
+    "shoot": 1.1
+   },
+   {
+    "name": "Patient control, better chances",
+    "why": "Our xG per shot is very low. Keep the ball with safer passes, match their midfield better and shoot only from good positions.",
+    "form": 1,
+    "press": 1.2,
+    "line": 2,
+    "width": 1.1,
+    "risk": 0.8,
+    "shoot": 0.7
+   },
+   {
+    "name": "Direct attack, early shots",
+    "why": "A draw is the main alternative to a win, so raise the number of chances with runs behind the defence and earlier shots, with a normal line for cover.",
+    "form": 0,
+    "press": 1.3,
+    "line": 0,
+    "width": 1,
+    "risk": 1.7,
+    "shoot": 1.5
+   }
+  ],
+  "ms": 6787
+ },
+ "10": {
+  "tactics": [
+   {
+    "name": "All-out high press",
+    "why": "Stamina is 92% with 14 minutes left, so spend it. Win the ball high, attack with a front three and shoot early to raise the shot count.",
+    "form": 0,
+    "press": 2,
+    "line": 8,
+    "width": 1.1,
+    "risk": 1.6,
+    "shoot": 1.6
+   },
+   {
+    "name": "Midfield overload, direct runs",
+    "why": "3-5-2 outnumbers their three midfielders. High risk passes send two strikers behind the defence, with normal shot timing for better chances.",
+    "form": 2,
+    "press": 1.6,
+    "line": 4,
+    "width": 0.9,
+    "risk": 2,
+    "shoot": 1.1
+   },
+   {
+    "name": "Wide 4-4-2, shoot on sight",
+    "why": "Stretch their back four with full width and shoot very early. Moderate risk keeps the ball more, while volume of shots gives a chance to equalise.",
+    "form": 1,
+    "press": 1.8,
+    "line": 6,
+    "width": 1.3,
+    "risk": 1.2,
+    "shoot": 2
+   }
+  ],
+  "ms": 6256
+ },
+ "11": {
+  "tactics": [
+   {
+    "name": "Controlled 4-3-3 press",
+    "why": "Match their 4-3-3 in midfield, press a little above normal to win the ball higher, and keep stamina for the full match.",
+    "form": 0,
+    "press": 1.3,
+    "line": 3,
+    "width": 1.1,
+    "risk": 1.1,
+    "shoot": 1.1
+   },
+   {
+    "name": "Midfield overload 3-5-2",
+    "why": "Five midfielders outnumber their three. Safer passes keep the ball, and patient shooting gives better chances.",
+    "form": 2,
+    "press": 1,
+    "line": 0,
+    "width": 1,
+    "risk": 0.7,
+    "shoot": 0.8
+   },
+   {
+    "name": "Compact 4-4-2 counter",
+    "why": "A deeper block with low press saves stamina and protects the goal. High risk sends quick runs behind their defence.",
+    "form": 1,
+    "press": 0.7,
+    "line": -5,
+    "width": 1.15,
+    "risk": 1.6,
+    "shoot": 1.3
+   }
+  ],
+  "ms": 6205
+ },
+ "12": {
+  "tactics": [
+   {
+    "name": "Wide overload vs 3-5-2",
+    "why": "We have 65% possession but no shots. Use width against the back three, with more risk and earlier shots to turn control into chances.",
+    "form": 0,
+    "press": 1.2,
+    "line": 3,
+    "width": 1.25,
+    "risk": 1.4,
+    "shoot": 1.3
+   },
+   {
+    "name": "High press, win it early",
+    "why": "Stamina is 98%, so press hard with a high line, win the ball near their goal and attack before their shape is set.",
+    "form": 0,
+    "press": 1.6,
+    "line": 6,
+    "width": 1.1,
+    "risk": 1.2,
+    "shoot": 1.5
+   },
+   {
+    "name": "Midfield match, direct runs",
+    "why": "Match their five in midfield, keep a normal press to save stamina, and play risky passes behind the defence with patient shooting.",
+    "form": 2,
+    "press": 1,
+    "line": 0,
+    "width": 1,
+    "risk": 1.7,
+    "shoot": 0.9
+   }
+  ],
+  "ms": 5990
+ },
+ "13": {
+  "tactics": [
+   {
+    "name": "High press 4-3-3",
+    "why": "We trail with 35% possession and nearly full stamina. Win the ball high, attack with three forwards and shoot a little earlier.",
+    "form": 0,
+    "press": 1.7,
+    "line": 6,
+    "width": 1.1,
+    "risk": 1.4,
+    "shoot": 1.3
+   },
+   {
+    "name": "Midfield control 3-5-2",
+    "why": "Five midfielders win back possession. Moderate press saves stamina, and patient passing creates better chances.",
+    "form": 2,
+    "press": 1.3,
+    "line": 3,
+    "width": 1,
+    "risk": 0.8,
+    "shoot": 0.9
+   },
+   {
+    "name": "Direct wide counter 4-4-2",
+    "why": "Stay compact, let them come forward, then break fast with wide runs behind the defence and early shots.",
+    "form": 1,
+    "press": 0.9,
+    "line": -3,
+    "width": 1.25,
+    "risk": 1.8,
+    "shoot": 1.7
+   }
+  ],
+  "ms": 5996
+ },
+ "14": {
+  "tactics": [
+   {
+    "name": "Controlled possession",
+    "why": "We lead and dominate. Keep the working shape, cut risky passes and hold the ball so they get few attacks.",
+    "form": 0,
+    "press": 1,
+    "line": 0,
+    "width": 1.1,
+    "risk": 0.6,
+    "shoot": 0.9
+   },
+   {
+    "name": "Compact midfield block",
+    "why": "A 4-4-2 with a slightly deeper line closes space behind us and protects the 1-0 lead while saving stamina.",
+    "form": 1,
+    "press": 0.8,
+    "line": -4,
+    "width": 0.95,
+    "risk": 0.7,
+    "shoot": 1
+   },
+   {
+    "name": "Press high for the second goal",
+    "why": "Stamina is 93% with 29 minutes left, so we can afford to press, win the ball high and score again to settle the match.",
+    "form": 0,
+    "press": 1.5,
+    "line": 4,
+    "width": 1.05,
+    "risk": 1.1,
+    "shoot": 1.2
+   }
+  ],
+  "ms": 5757
+ },
+ "15": {
+  "tactics": [
+   {
+    "name": "High press blitz",
+    "why": "Stamina is 96% with 14 minutes left, so spend it. Win the ball high, attack the space behind their wing-backs and shoot earlier.",
+    "form": 0,
+    "press": 1.9,
+    "line": 7,
+    "width": 1.2,
+    "risk": 1.4,
+    "shoot": 1.4
+   },
+   {
+    "name": "Wide overload, patient finish",
+    "why": "A 3-5-2 is weak on the flanks. Stretch it with a wide 4-3-3, press moderately and wait for better chances.",
+    "form": 0,
+    "press": 1.4,
+    "line": 3,
+    "width": 1.3,
+    "risk": 1.1,
+    "shoot": 0.8
+   },
+   {
+    "name": "Direct 4-4-2 with early shots",
+    "why": "Two strikers run behind the back three with risky passes and quick shots, while a normal line guards against counters.",
+    "form": 1,
+    "press": 1.5,
+    "line": 0,
+    "width": 1,
+    "risk": 1.8,
+    "shoot": 1.8
+   }
+  ],
+  "ms": 6371
+ },
+ "16": {
+  "tactics": [
+   {
+    "name": "Midfield control 3-5-2",
+    "why": "Five midfielders win the ball and keep it. A slightly higher press and patient passing should last the full match without draining stamina.",
+    "form": 2,
+    "press": 1.2,
+    "line": 2,
+    "width": 1,
+    "risk": 0.8,
+    "shoot": 0.9
+   },
+   {
+    "name": "High press 4-3-3",
+    "why": "Three forwards press high and win the ball near their goal, then attack fast and wide. Costs stamina but creates more chances.",
+    "form": 0,
+    "press": 1.5,
+    "line": 5,
+    "width": 1.15,
+    "risk": 1.3,
+    "shoot": 1.2
+   },
+   {
+    "name": "Compact counter 4-4-2",
+    "why": "A deeper block saves stamina and protects the goal. After winning the ball, direct passes and runs behind the defence create good chances.",
+    "form": 1,
+    "press": 0.8,
+    "line": -4,
+    "width": 1.1,
+    "risk": 1.5,
+    "shoot": 1
+   }
+  ],
+  "ms": 6261
+ },
+ "17": {
+  "tactics": [
+   {
+    "name": "High press, direct attack",
+    "why": "Win the ball high and attack quickly. Press is raised only moderately so stamina lasts for the 74 minutes left.",
+    "form": 0,
+    "press": 1.4,
+    "line": 4,
+    "width": 1.1,
+    "risk": 1.3,
+    "shoot": 1.2
+   },
+   {
+    "name": "Midfield control, patient shots",
+    "why": "Three at the back and five in midfield keep the ball with safer passes, save stamina and wait for better chances.",
+    "form": 2,
+    "press": 0.9,
+    "line": 1,
+    "width": 1.15,
+    "risk": 0.75,
+    "shoot": 0.8
+   },
+   {
+    "name": "Compact block and counter",
+    "why": "A deeper 4-4-2 saves energy and draws them forward, then risky passes and runs use the space behind their defence.",
+    "form": 1,
+    "press": 0.7,
+    "line": -4,
+    "width": 0.9,
+    "risk": 1.6,
+    "shoot": 1.1
+   }
+  ],
+  "ms": 6106
+ },
+ "18": {
+  "tactics": [
+   {
+    "name": "High press, direct runs",
+    "why": "Stamina is 95% with one half left, so press harder and higher to win the ball near their goal, and use riskier passes to turn 68% possession into better chances.",
+    "form": 0,
+    "press": 1.5,
+    "line": 4,
+    "width": 1.1,
+    "risk": 1.5,
+    "shoot": 1.1
+   },
+   {
+    "name": "Wide patient overload",
+    "why": "We dominate the ball but shots are poor (0.26 xG from 4). Stretch their 4-4-2 with width and shoot later for higher quality chances, with normal press to save stamina.",
+    "form": 0,
+    "press": 1,
+    "line": 2,
+    "width": 1.25,
+    "risk": 1.3,
+    "shoot": 0.7
+   },
+   {
+    "name": "3-5-2 midfield control, early shots",
+    "why": "Five midfielders outnumber their four and two strikers occupy the centre backs. Shoot earlier to raise shot volume while the line stays normal against counters.",
+    "form": 2,
+    "press": 1.3,
+    "line": 0,
+    "width": 0.95,
+    "risk": 1.2,
+    "shoot": 1.6
+   }
+  ],
+  "ms": 7298
+ },
+ "19": {
+  "tactics": [
+   {
+    "name": "Controlled possession",
+    "why": "We lead 2-1 with few chances at either end. Low risk and patient shooting keep the ball and limit their attacks while the shape stays familiar.",
+    "form": 0,
+    "press": 1,
+    "line": -2,
+    "width": 1.1,
+    "risk": 0.5,
+    "shoot": 0.8
+   },
+   {
+    "name": "Compact low block 4-4-2",
+    "why": "A deeper line and two banks of four close the space behind the defence. Safe passing protects the lead until the end.",
+    "form": 1,
+    "press": 0.8,
+    "line": -6,
+    "width": 0.9,
+    "risk": 0.4,
+    "shoot": 1
+   },
+   {
+    "name": "High press for the third goal",
+    "why": "Stamina is 96% with about 30 minutes left, so we can afford to press. Winning the ball high keeps them away from our goal and can settle the match.",
+    "form": 0,
+    "press": 1.6,
+    "line": 4,
+    "width": 1,
+    "risk": 0.9,
+    "shoot": 1.3
+   }
+  ],
+  "ms": 6234
+ },
+ "20": {
+  "tactics": [
+   {
+    "name": "All-out high press",
+    "why": "14 minutes left, one down and stamina at 91%: spend it all. Win the ball high, take risky passes and shoot early.",
+    "form": 0,
+    "press": 2,
+    "line": 10,
+    "width": 1,
+    "risk": 1.7,
+    "shoot": 1.6
+   },
+   {
+    "name": "Wide overload, better chances",
+    "why": "Stretch their back line with a wide front three, press hard, and work the ball closer to goal before shooting.",
+    "form": 0,
+    "press": 1.6,
+    "line": 6,
+    "width": 1.3,
+    "risk": 1.3,
+    "shoot": 0.9
+   },
+   {
+    "name": "3-5-2 midfield swarm, direct",
+    "why": "Extra midfielders win back possession, then quick narrow passes send two strikers behind the defence.",
+    "form": 2,
+    "press": 1.8,
+    "line": 4,
+    "width": 0.85,
+    "risk": 2,
+    "shoot": 2
+   }
+  ],
+  "ms": 5840
+ },
+ "21": {
+  "tactics": [
+   {
+    "name": "Wide 4-3-3 high press",
+    "why": "Their 3-5-2 leaves space outside the back three. Three forwards, more width and a moderate press win the ball high and attack the flanks.",
+    "form": 0,
+    "press": 1.4,
+    "line": 4,
+    "width": 1.25,
+    "risk": 1.2,
+    "shoot": 1.1
+   },
+   {
+    "name": "Compact 3-5-2 control",
+    "why": "Match their five midfielders to stop the overload, keep safer passes, save stamina for the full match and wait for better shots.",
+    "form": 2,
+    "press": 0.9,
+    "line": -1,
+    "width": 1,
+    "risk": 0.7,
+    "shoot": 0.8
+   },
+   {
+    "name": "Deep 4-4-2 direct counter",
+    "why": "Sit deeper with two solid lines, save energy, then play risky early passes to two forwards running behind their back three.",
+    "form": 1,
+    "press": 0.7,
+    "line": -5,
+    "width": 1.1,
+    "risk": 1.6,
+    "shoot": 1.4
+   }
+  ],
+  "ms": 6621
+ },
+ "22": {
+  "tactics": [
+   {
+    "name": "Compact counter-attack",
+    "why": "They are stronger and hold the ball. A deeper line protects the goal and saves stamina, while direct passes and runs use the space behind them.",
+    "form": 1,
+    "press": 0.8,
+    "line": -4,
+    "width": 1.1,
+    "risk": 1.4,
+    "shoot": 1.1
+   },
+   {
+    "name": "High press 4-3-3",
+    "why": "Match their shape and win the ball high to cut their possession. Moderately high press gives short routes to goal without draining stamina too early.",
+    "form": 0,
+    "press": 1.5,
+    "line": 4,
+    "width": 1,
+    "risk": 1.2,
+    "shoot": 1.2
+   },
+   {
+    "name": "Midfield control 3-5-2",
+    "why": "Five midfielders outnumber their three, which should win back possession. Safer passes and patient shooting create better chances and limit their attacks.",
+    "form": 2,
+    "press": 1.1,
+    "line": 0,
+    "width": 1.15,
+    "risk": 0.7,
+    "shoot": 0.8
+   }
+  ],
+  "ms": 6488
+ },
+ "23": {
+  "tactics": [
+   {
+    "name": "High press 4-3-3",
+    "why": "We have no shots in 31 minutes. Matching their 4-3-3 and pressing higher with good stamina should win the ball closer to their goal.",
+    "form": 0,
+    "press": 1.5,
+    "line": 4,
+    "width": 1.1,
+    "risk": 1.2,
+    "shoot": 1.2
+   },
+   {
+    "name": "Compact 4-4-2 counter",
+    "why": "A back four and a deeper line limit their chances. Direct passes and runs behind the defence create our own shots while saving stamina.",
+    "form": 1,
+    "press": 0.8,
+    "line": -4,
+    "width": 0.9,
+    "risk": 1.5,
+    "shoot": 1.3
+   },
+   {
+    "name": "Wide 4-4-2 patient control",
+    "why": "Safer passing and more width keep the ball and stretch their back line. A slightly stronger press wins it back, and we wait for better shots.",
+    "form": 1,
+    "press": 1.2,
+    "line": 2,
+    "width": 1.2,
+    "risk": 0.7,
+    "shoot": 0.9
+   }
+  ],
+  "ms": 5968
+ },
+ "24": {
+  "tactics": [
+   {
+    "name": "All-out high press",
+    "why": "Two goals down with 97% stamina and 29 minutes left: press hard, win the ball high, run behind and shoot early to turn possession into chances.",
+    "form": 0,
+    "press": 2,
+    "line": 8,
+    "width": 1.1,
+    "risk": 1.6,
+    "shoot": 1.6
+   },
+   {
+    "name": "Early shots, wide 4-3-3",
+    "why": "We have 60% possession but no shots. Keep the shape stable, stretch their defence and shoot at the first chance to raise shot volume.",
+    "form": 0,
+    "press": 1.3,
+    "line": 3,
+    "width": 1.25,
+    "risk": 1.2,
+    "shoot": 2
+   },
+   {
+    "name": "Direct 3-5-2 through the middle",
+    "why": "Extra midfielders win the centre and two strikers run behind. High risk passes create better chances, with normal shot selection.",
+    "form": 2,
+    "press": 1.6,
+    "line": 5,
+    "width": 0.85,
+    "risk": 2,
+    "shoot": 1.1
+   }
+  ],
+  "ms": 6282
+ },
+ "25": {
+  "tactics": [
+   {
+    "name": "Compact low-risk hold",
+    "why": "We lead 1-0 and they have no shots. A 4-4-2 with safe passing and a slightly deeper line protects the space behind and keeps the ball.",
+    "form": 1,
+    "press": 1,
+    "line": -3,
+    "width": 0.95,
+    "risk": 0.4,
+    "shoot": 0.8
+   },
+   {
+    "name": "High press lockdown",
+    "why": "Stamina is 96% with 14 minutes left, so we can spend it. Strong pressing and a higher line keep them far from our goal and win the ball early.",
+    "form": 0,
+    "press": 1.8,
+    "line": 4,
+    "width": 1,
+    "risk": 0.7,
+    "shoot": 1
+   },
+   {
+    "name": "Midfield control 3-5-2",
+    "why": "Five midfielders cut their 60% possession. Wide, patient passing uses up the clock, and few early shots means fewer turnovers.",
+    "form": 2,
+    "press": 1.3,
+    "line": 0,
+    "width": 1.15,
+    "risk": 0.5,
+    "shoot": 0.6
+   }
+  ],
+  "ms": 5552
+ },
+ "26": {
+  "tactics": [
+   {
+    "name": "Controlled high press",
+    "why": "Win the ball higher up with a moderate press and line, keeping enough stamina for a full match while attacking with slightly more width.",
+    "form": 0,
+    "press": 1.3,
+    "line": 3,
+    "width": 1.1,
+    "risk": 1.1,
+    "shoot": 1
+   },
+   {
+    "name": "Midfield control 3-5-2",
+    "why": "Five in midfield should win back possession. Safer passing and patient shooting create better chances and save stamina.",
+    "form": 2,
+    "press": 1,
+    "line": 1,
+    "width": 1,
+    "risk": 0.7,
+    "shoot": 0.8
+   },
+   {
+    "name": "Deep block and fast counter",
+    "why": "Sit deeper to save stamina and draw them forward, then use direct passes and runs behind their defence with early shots.",
+    "form": 1,
+    "press": 0.7,
+    "line": -4,
+    "width": 1.15,
+    "risk": 1.5,
+    "shoot": 1.3
+   }
+  ],
+  "ms": 6082
+ },
+ "27": {
+  "tactics": [
+   {
+    "name": "Wide overload vs 3-5-2",
+    "why": "Their back three leaves the flanks open. A wide 4-3-3 with slightly higher press and risk stretches them and creates better chances.",
+    "form": 0,
+    "press": 1.2,
+    "line": 2,
+    "width": 1.25,
+    "risk": 1.3,
+    "shoot": 1
+   },
+   {
+    "name": "High press, early shots",
+    "why": "Stamina is high, so win the ball near their goal and shoot sooner to raise shot volume while we control possession.",
+    "form": 0,
+    "press": 1.6,
+    "line": 5,
+    "width": 1.1,
+    "risk": 1.2,
+    "shoot": 1.4
+   },
+   {
+    "name": "Patient 4-4-2 control",
+    "why": "Two strikers occupy the back three while four midfielders keep the ball. Low risk saves stamina and waits for high quality shots.",
+    "form": 1,
+    "press": 0.9,
+    "line": 0,
+    "width": 1.1,
+    "risk": 0.8,
+    "shoot": 0.8
+   }
+  ],
+  "ms": 6352
+ },
+ "28": {
+  "tactics": [
+   {
+    "name": "High press 4-3-3",
+    "why": "We trail and have 99% stamina. Press high to win the ball near their goal, and use wide forwards against the space outside their back three.",
+    "form": 0,
+    "press": 1.6,
+    "line": 6,
+    "width": 1.2,
+    "risk": 1.4,
+    "shoot": 1.3
+   },
+   {
+    "name": "Direct 4-4-2 with early shots",
+    "why": "Two strikers run behind the back three with risky passes and early shots to raise our low shot count. Normal press saves stamina for the last part.",
+    "form": 1,
+    "press": 1.1,
+    "line": 2,
+    "width": 1,
+    "risk": 1.8,
+    "shoot": 1.7
+   },
+   {
+    "name": "Midfield control 3-5-2",
+    "why": "Match their five midfielders to win possession, keep passes safer and wait for better chances, with moderate press to last the full match.",
+    "form": 2,
+    "press": 1.3,
+    "line": 3,
+    "width": 0.9,
+    "risk": 0.8,
+    "shoot": 0.9
+   }
+  ],
+  "ms": 6185
+ },
+ "29": {
+  "tactics": [
+   {
+    "name": "Compact counter",
+    "why": "Protect the 1-0 lead with a slightly deeper 4-4-2 block, save stamina, and hit the space behind their 4-3-3 with direct runs.",
+    "form": 1,
+    "press": 0.8,
+    "line": -3,
+    "width": 1,
+    "risk": 1.2,
+    "shoot": 1
+   },
+   {
+    "name": "High press for the second goal",
+    "why": "Stamina is 97%, so press hard and step up to win the ball near their goal, limit their possession and look for 2-0.",
+    "form": 1,
+    "press": 1.5,
+    "line": 3,
+    "width": 1.1,
+    "risk": 1.1,
+    "shoot": 1.2
+   },
+   {
+    "name": "Midfield control",
+    "why": "Five midfielders outnumber their three. Safe passes and patient shots keep the ball away from them and run down the clock.",
+    "form": 2,
+    "press": 1.1,
+    "line": 0,
+    "width": 1.15,
+    "risk": 0.6,
+    "shoot": 0.8
+   }
+  ],
+  "ms": 6507
+ }
+}

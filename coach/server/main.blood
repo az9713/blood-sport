@@ -1,0 +1,216 @@
+/// `coach --page DIR` serves the game page on this PC and asks Claude Opus for tactics.
+///
+/// The rule "no extra cost" is in three places: `main` refuses to start with an API key or a paid provider,
+/// `advice.Seen` finds the events that can mean money, and `reserve` permits a call only below the maximum
+/// and before the first such event.
+namespace coach
+
+@derive(cli.Command)
+struct Cli {
+    @cli.Command(value_name: "DIR", help: "the folder of the page") page: str,
+    @cli.Command(default: "5272", value_name: "PORT", help: "port on 127.0.0.1") port: u16,
+    @cli.Command(default: "claude", value_name: "PATH", help: "the program claude: a name or an absolute path") claude: str,
+    @cli.Command(default: "20", value_name: "N", help: "calls permitted until the next start") max_calls: u64,
+    @cli.Command(default: "60", value_name: "S", help: "time limit of a call in seconds, 1 to 60") limit: u64,
+}
+
+/// Each of these can send the calls to an account that is not the subscription.
+const PAID: [str; 11] = [
+    "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_PROFILE", "ANTHROPIC_FEDERATION_RULE_ID",
+    "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE",
+    "CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+]
+
+const MAX_REQUEST: u64 = 16_384
+const MAX_OUTPUT: u64 = 4_194_304
+
+// Routes
+const FILE: u32 = 0
+const STATE: u32 = 1
+const ASK: u32 = 2
+
+struct Setup { page: std.path.OsPath, claude: str, empty: str, max: u64, limit: u64 }
+
+struct State { calls: u64, stopped: Option<str> }
+
+@derive(std.Json)
+struct Status { calls: u64, max: u64, stopped: Option<str> }
+
+@derive(std.Json)
+struct Advice { tactics: Vec<advice.Tactic>, ms: u64 }
+
+/// An answer that is not 200, with its reason.
+struct Problem { status: u16, why: str }
+
+@derive(std.Json)
+struct Reason { error: str }
+
+fn Problem.to_response(p: Problem) -> http.Response { http.Response.json(p.status, Reason { error: p.why.clone() }) }
+
+/// Any web page can send a request to this port. A browser always sends the true `Origin`, and `Host` shows a
+/// foreign name that points to 127.0.0.1.
+fn is_from_page(req: http.Request, port: u16) -> bool {
+    let host = req.header("Host") ?? ""
+    let kind = req.header("Content-Type") ?? ""
+    (host == "127.0.0.1:$port" || host == "localhost:$port") && (req.header("Origin") ?? "") == "http://$host"
+        && (kind == "application/json" || kind.starts_with("application/json;"))
+}
+
+/// Everything that is quick: files, the state, and the check of a `POST` before its body is read.
+layer Exchange.Coach(setup: Setup, state: std.sync.Shared<std.sync.Mutex<State>>, port: u16): http.Exchange needs { std.sys.Fs } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add_with_plan(.Get, "/*path", FILE, .Discard)?
+        b.add_with_plan(.Get, "/coach", STATE, .Discard)?
+        b.add_with_plan(.Post, "/coach", ASK, .Worker { max_bytes: .Some(MAX_REQUEST) })?
+    }
+
+    fn check_head(meta: http.RequestMeta, req: http.Request) -> http.ExchangeHeadVerdict {
+        if meta.route_id == ASK && !is_from_page(req, port) {
+            return .Reply(Problem { status: 403, why: "only the page of this server can ask" }.to_response())
+        }
+        .Proceed
+    }
+
+    fn handle(meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        .Reply(match meta.route_id {
+            FILE => serve_page(setup.page, req),
+            STATE => http.Response.json(200, std.sync.Shared.with_mutex(state) { s =>
+                Status { calls: s.calls, max: setup.max, stopped: s.stopped.clone() }
+            }),
+            _ => http.Response.status(meta.match_status),
+        })
+    }
+}
+
+/// `serve_file` refuses `..`, encoded separators and links. It does not know the type of `.glb`.
+fn serve_page(page: std.path.OsPath, req: http.Request) -> http.Response needs { std.sys.Fs } {
+    let path = std.bytes.to_str(req.path()) ?? ""
+    let answer = http.serve_file(page, path, req, http.FileOptions { cache_control: .Some("no-cache") })
+    if path.ends_with(".glb") && answer.status < 300 { answer.with_content_type("model/gltf-binary") } else { answer }
+}
+
+/// Runs on the one worker of the pool, so there is never more than one call.
+layer WorkerHandler.Coach(setup: Setup, state: std.sync.Shared<std.sync.Mutex<State>>): http.WorkerHandler needs { std.sys.Process, std.sys.Clock } {
+    fn handle(_meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        .Reply(try { http.Response.json(200, ask(setup, state, req.body_bytes())?) } catch { p => p.to_response() })
+    }
+}
+
+/// Counts the call before it starts. Thus a call that fails is also counted.
+fn reserve(state: std.sync.Shared<std.sync.Mutex<State>>, max: u64) fails { Problem } {
+    let why = std.sync.Shared.with_mutex(state) { mut s =>
+        if s.stopped is .Some(reason) { return "stopped: $reason" }
+        if s.calls >= max { return "all $max calls are used" }
+        s.calls += 1
+        ""
+    }
+    if !why.is_empty() { fail Problem { status: 503, why } }
+}
+
+fn ask(setup: Setup, state: std.sync.Shared<std.sync.Mutex<State>>, body: [u8]) -> Advice needs { std.sys.Process, std.sys.Clock } fails { Problem } {
+    let situation = advice.parse_situation(body) catch { advice.Refused { why } => fail Problem { status: 400, why } }
+    reserve(state, setup.max)?
+    let start = std.sys.Clock.now()
+    let seen = advice.Seen {}
+    let fault = try { call_claude(setup, advice.prompt(situation), mut seen)?; "" } catch {
+        std.sys.IoError { kind: .TimedOut, .. } => "no answer in ${setup.limit} s",
+        std.sys.IoError { path, kind } => "claude: $path: $kind",
+    }
+    if seen.stop is .Some(reason) {
+        std.sync.Shared.with_mutex(state) { mut s => s.stopped = .Some(reason.clone()) }
+        fail Problem { status: 502, why: "stopped: $reason" }
+    }
+    if !fault.is_empty() { fail Problem { status: 502, why: fault } }
+    let .Some(text) = seen.answer else { fail Problem { status: 502, why: "claude gave no result" } }
+    if seen.failed { fail Problem { status: 502, why: "claude reports an error: $text" } }
+    let tactics = advice.parse_answer(text) catch { advice.Refused { why } => fail Problem { status: 502, why } }
+    Advice { tactics, ms: (std.sys.Clock.now() - start) / 1_000_000 }
+}
+
+/// Runs `claude` one time. The arguments go to the program as a list; there is no shell.
+/// It reads the events while they come, so it can stop a call at the first sign of cost.
+fn call_claude(setup: Setup, move prompt: str, mut seen: advice.Seen) needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(setup.claude)
+    cmd.args = [
+        "-p", prompt, "--model", "claude-opus-5-6", "--tools", "", "--setting-sources", "", "--strict-mcp-config",
+        "--disable-slash-commands", "--output-format", "stream-json", "--verbose",
+    ]
+    cmd.cwd = setup.empty.clone()
+    cmd.timeout_ns = setup.limit * 1_000_000_000
+    let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions {
+        stdin: .Null, stdout: .Capture, stderr: .Inherit, own_group: true, reset_sigpipe: true,
+    })?
+    let out = std.bytes.Bytes.new()
+    let at: u64 = 0
+    let end = try {
+        while seen.stop is .None && child.read_stdout_some(mut out)? > 0 {
+            if out.len() > MAX_OUTPUT { seen.stop = .Some("claude wrote more than 4 MiB") }
+            loop {
+                let to = std.bytes.find_byte(out, at, out.len(), '\n')
+                if to == out.len() { break }
+                seen.read(out.view_of()[at..to])
+                at = to + 1
+            }
+        }
+    }
+    if at < out.len() { seen.read(out.view_of()[at..]) }
+    if !seen.free && seen.stop is .None { seen.stop = .Some("claude did not say that the call is free") }
+    if end is .Ok && seen.stop is .None { let _ = child.wait()? } else { child.abort() }
+    end?
+}
+
+struct Usage { why: str }
+
+fn run(args: Cli) needs {
+    std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.tasks.Tasks
+} fails { Usage, std.sys.IoError, http.RouteConflict, http.WorkerLimitExceeded } {
+    for name in PAID {
+        if std.sys.Env.var_bytes(name) is .Some { fail Usage { why: "$name is set: a call can cost money. Remove it and start again" } }
+    }
+    if args.limit == 0 || args.limit > 60 { fail Usage { why: "--limit must be 1 to 60" } }
+    if args.claude.contains("/") && !args.claude.starts_with("/") { fail Usage { why: "--claude must be a name or an absolute path" } }
+    let empty = std.r#test.TempDir.with_prefix("coach")?
+    defer std.r#test.TempDir.close_quiet(move empty)
+    let setup = Setup {
+        page: std.path.OsPath.from_str(std.sys.Fs.resolve(args.page)?),
+        claude: args.claude.clone(),
+        empty: empty.path().clone(),
+        max: args.max_calls,
+        limit: args.limit,
+    }
+    let state: std.sync.Shared<std.sync.Mutex<State>> = std.sync.Shared.new_mutex(State { calls: 0, stopped: .None })
+    defer std.sync.Shared.release_mutex(move state)
+    let signals = std.sys.Signals.open([.Int, .Term])?
+    defer signals.close() ?? ()
+    let pool = http.WorkerPool.new(http.WorkerConfig { offload: http.OffloadOptions { max_in_flight: 1 }, workers: 1 })?
+    defer pool.release()
+    let (server, handle) = http.BoundServer.bind(http.ServerConfig { port: args.port })?
+    defer handle.release()
+    std.sys.Stdio.eprintln("http://127.0.0.1:${handle.port()}/")
+    provide { WorkerHandler.Coach(setup, state), http.SseHub.None } {
+        scope {
+            let worker = fork { pool.run() }
+            // Ctrl-C also ends a running call.
+            defer {
+                pool.close()
+                worker.cancel()
+            }
+            provide { http.WorkerLane.FromPool(pool), Exchange.Coach(setup, state, handle.port()), http.Ticker.None, http.PipeLane.None } {
+                server.run_on_signals(signals)?
+            }
+        }
+    }
+}
+
+pub fn main() -> u8 needs {
+    std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Process, std.sys.Signals, std.sys.Stdio,
+} {
+    let args = cli.try_parse_env_as<Cli>("coach", "") catch { u => return cli.report(u) }
+    provide { std.tasks.PoolTasks } {
+        try { run(args)?; 0 } catch {
+            Usage { why } => { std.sys.Stdio.eprintln("coach: $why"); 2 },
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("coach: $path: $kind"); 1 },
+            _ => { std.sys.Stdio.eprintln("coach: the server cannot start"); 1 },
+        }
+    }
+}

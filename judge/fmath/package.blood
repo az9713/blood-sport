@@ -1,0 +1,8 @@
+/// The math functions of Blood, exported so that the JavaScript reference can use the same bits.
+Package {
+    name: "fmath"
+    src: "."
+    entry: "fmath.root"
+    caps: []
+    ffi: Ffi { symbols: ["f_*"] }
+}
