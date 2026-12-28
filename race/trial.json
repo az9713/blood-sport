@@ -1,0 +1,90 @@
+[
+ {
+  "task": "lead",
+  "language": "Blood 0.0.25",
+  "model": "claude-opus-5-6",
+  "end": "finished",
+  "seconds": 91,
+  "turns": 17,
+  "tokens": {
+   "input_tokens": 14,
+   "cache_creation_input_tokens": 77583,
+   "cache_read_input_tokens": 297329,
+   "output_tokens": 8056
+  },
+  "list_price_usd": 0.84,
+  "shell_calls": 8,
+  "guide_calls": 1,
+  "denied_calls": 1,
+  "looked_outside": [],
+  "hidden_tests": "all passed: original tests, 24 of 24 matches",
+  "compiler_refusals": 1,
+  "rule_lines_added_or_changed": 11
+ },
+ {
+  "task": "lead",
+  "language": "JavaScript (Node.js 22)",
+  "model": "claude-opus-5-6",
+  "end": "finished",
+  "seconds": 168,
+  "turns": 14,
+  "tokens": {
+   "input_tokens": 16,
+   "cache_creation_input_tokens": 64167,
+   "cache_read_input_tokens": 292642,
+   "output_tokens": 8600
+  },
+  "list_price_usd": 0.74,
+  "shell_calls": 11,
+  "guide_calls": 0,
+  "denied_calls": 1,
+  "looked_outside": [],
+  "hidden_tests": "all passed: original tests, 24 of 24 matches",
+  "compiler_refusals": 0,
+  "rule_lines_added_or_changed": 5
+ },
+ {
+  "task": "press",
+  "language": "Blood 0.0.25",
+  "model": "claude-opus-5-6",
+  "end": "finished",
+  "seconds": 101,
+  "turns": 20,
+  "tokens": {
+   "input_tokens": 18,
+   "cache_creation_input_tokens": 84886,
+   "cache_read_input_tokens": 516149,
+   "output_tokens": 8602
+  },
+  "list_price_usd": 0.95,
+  "shell_calls": 8,
+  "guide_calls": 1,
+  "denied_calls": 1,
+  "looked_outside": [],
+  "hidden_tests": "all passed: original tests, 24 of 24 matches",
+  "compiler_refusals": 1,
+  "rule_lines_added_or_changed": 19
+ },
+ {
+  "task": "press",
+  "language": "JavaScript (Node.js 22)",
+  "model": "claude-opus-5-6",
+  "end": "finished",
+  "seconds": 68,
+  "turns": 12,
+  "tokens": {
+   "input_tokens": 12,
+   "cache_creation_input_tokens": 55218,
+   "cache_read_input_tokens": 182764,
+   "output_tokens": 5124
+  },
+  "list_price_usd": 0.58,
+  "shell_calls": 10,
+  "guide_calls": 0,
+  "denied_calls": 0,
+  "looked_outside": [],
+  "hidden_tests": "all passed: original tests, 24 of 24 matches",
+  "compiler_refusals": 0,
+  "rule_lines_added_or_changed": 5
+ }
+]

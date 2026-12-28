@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Language trial: Blood and JavaScript, 8 runs</title>
+<style>
+body{margin:0;background:#0f172a;color:#cbd5e1;font:17px/1.65 system-ui,sans-serif}main{max-width:880px;margin:0 auto;padding:48px 20px 80px}p,li{max-width:72ch}
+h1{font-size:2rem;line-height:1.2;color:#e2e8f0;margin:0 0 8px}h2{font-size:1.45rem;line-height:1.3;color:#e2e8f0;margin:60px 0 12px}h3{font-size:1.05rem;color:#e2e8f0;margin:28px 0 6px}
+.nav{font-size:.92rem;color:#94a3b8;margin:0 0 28px;max-width:none}.sub{color:#94a3b8;margin:0 0 28px}
+strong{color:#e2e8f0}a{color:#2dd4bf}a:focus-visible,pre:focus-visible{outline:2px solid #fb923c}code{font:.88em ui-monospace,Consolas,monospace;color:#e2e8f0}li{margin:6px 0}
+pre{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:14px 16px;margin:8px 0 16px;overflow-x:auto;font:14px/1.55 ui-monospace,Consolas,monospace;color:#e2e8f0}
+pre b{color:#2dd4bf;font-weight:600}pre i{color:#94a3b8;font-style:normal}pre.err{border-color:#fb923c}pre.err b{color:#fb923c}
+.cap{color:#94a3b8;font-size:.92rem;margin:18px 0 0}.tw{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;width:100%;font-size:.94rem}th,td{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border-bottom:1px solid #334155}th{color:#94a3b8;font-weight:600}
+.note{background:#1e293b;border:1px solid #334155;border-left:4px solid #fb923c;border-radius:8px;padding:4px 18px;margin:20px 0}
+</style></head><body><main>
+<p class="nav"><a href="play/">Play the game</a> · <a href="blood-code.html">Read the Blood code</a> · <a href="player-math.html">Player mathematics</a> · <a href="report.html">Study report</a> · <a href="trial.html">Language trial</a> · <a href="diary/report-tactics.html">Tactics</a> · <a href="diary/mistakes-port.html">Mistakes in the rules</a> · <a href="diary/mistakes-coach.html">Mistakes in the coach server</a> · <a href="brainstorm.html">Plan</a> · <a href="https://github.com/az9713/blood-sport">Code</a></p>
+<h1>Language trial: Blood and JavaScript, 8 runs</h1>
+<p class="sub">Does Claude Opus 5.6 make fewer mistakes when it writes in Blood? A small trial, 27 and 28 December 2026.</p>
+<div class="note"><p><strong>This is only a trial. The full race was not done.</strong> The plan was a race of 60 runs: 10 tasks, 2 languages, 3 runs each. We made 8 runs: 4 tasks, 2 languages, 1 run each. Then we stopped. The 8 runs do not show which language is better for AI agents.</p></div>
+
+<h2>The result</h2>
+<ul>
+<li><strong>Correct rules: no difference.</strong> All 8 runs passed all hidden tests, 4 of 4 in Blood and 4 of 4 in JavaScript.</li>
+<li><strong>Tokens: Blood used more.</strong> Opus wrote 42,761 output tokens for Blood and 32,432 for JavaScript, or 1.32 times. Blood used more in 3 of the 4 tasks. Tokens are the pieces of text that a model writes. They count against the limits of a plan.</li>
+<li><strong>Time: Blood took less in total.</strong> The Blood runs took 457 seconds and the JavaScript runs 565. Blood was faster in 2 tasks, slower in 1, and 1 second apart in the last.</li>
+</ul>
+<p>There is only one run for each task and language. The differences in tokens and time can thus be chance.</p>
+
+<h2>What a run is</h2>
+<p>The football rules of this game exist in Blood and in JavaScript, and both give the same matches. In a run, Opus gets one version of the rules and the text of one new rule. It adds the rule, tests its work and stops. Nobody helps it. The task text, the model and the limits are the same for both languages.</p>
+<p>Opus has probably seen much more JavaScript than Blood in its training. The instructions for Blood thus say where its guide is. In each Blood run, Opus opened the guide one time.</p>
+<p>After the run, hidden tests play 24 complete matches and compare them with a correct solution. All compared numbers must be equal after each step of each match. One different match is a fail. The original tests of the game must also pass.</p>
+
+<h2>The four tasks</h2>
+<div class="tw"><table><thead><tr><th>Task</th><th>The new rule</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/az9713/blood-sport/blob/main/race/lead.md">Protect the lead</a></td><td>A team that leads after minute 75 stands nearer to its own goal, and its forwards help to defend</td></tr>
+<tr><td><a href="https://github.com/az9713/blood-sport/blob/main/race/press.md">Counter-press</a></td><td>A team that loses the ball sends more players to win it back, for 5 seconds</td></tr>
+<tr><td><a href="https://github.com/az9713/blood-sport/blob/main/race/bench.md">Penalty bench</a></td><td>A player who commits a foul leaves for 15 minutes and then returns</td></tr>
+<tr><td><a href="https://github.com/az9713/blood-sport/blob/main/race/extra.md">Extra time</a></td><td>A level match that needs a winner gets two more halves before the shoot-out</td></tr>
+</tbody></table></div>
+<p>We did the first two tasks first. All 4 runs were correct, so we wrote two harder tasks. They break something that many parts of the code expect: that a player who leaves never returns, and that a match has two halves. The <a href="https://github.com/az9713/blood-sport/blob/main/race/PLAN-2.md">plan for the harder tasks</a> was written before their runs.</p>
+
+<h2>All 8 runs</h2>
+<div class="tw"><table><thead><tr><th>Task</th><th>Language</th><th>Equal matches</th><th>Seconds</th><th>Output tokens</th><th>Refused by the compiler</th><th>Rule lines added or changed</th></tr></thead><tbody>
+<tr><td>Protect the lead</td><td>Blood</td><td>24 of 24</td><td>91</td><td>8,056</td><td>1</td><td>11</td></tr>
+<tr><td>Protect the lead</td><td>JavaScript</td><td>24 of 24</td><td>168</td><td>8,600</td><td>no compiler</td><td>5</td></tr>
+<tr><td>Counter-press</td><td>Blood</td><td>24 of 24</td><td>101</td><td>8,602</td><td>1</td><td>19</td></tr>
+<tr><td>Counter-press</td><td>JavaScript</td><td>24 of 24</td><td>68</td><td>5,124</td><td>no compiler</td><td>5</td></tr>
+<tr><td>Penalty bench</td><td>Blood</td><td>24 of 24</td><td>162</td><td>17,124</td><td>0</td><td>90</td></tr>
+<tr><td>Penalty bench</td><td>JavaScript</td><td>24 of 24</td><td>163</td><td>10,717</td><td>no compiler</td><td>17</td></tr>
+<tr><td>Extra time</td><td>Blood</td><td>24 of 24</td><td>103</td><td>8,979</td><td>1</td><td>41</td></tr>
+<tr><td>Extra time</td><td>JavaScript</td><td>24 of 24</td><td>166</td><td>7,991</td><td>no compiler</td><td>12</td></tr>
+<tr><td><strong>All four tasks</strong></td><td><strong>Blood</strong></td><td><strong>96 of 96</strong></td><td><strong>457</strong></td><td><strong>42,761</strong></td><td>3</td><td>161</td></tr>
+<tr><td><strong>All four tasks</strong></td><td><strong>JavaScript</strong></td><td><strong>96 of 96</strong></td><td><strong>565</strong></td><td><strong>32,432</strong></td><td>no compiler</td><td>39</td></tr>
+</tbody></table></div>
+<p>Do not compare the last column between the languages directly. The JavaScript code puts many statements on one line, and the Blood code does not.</p>
+
+<h2>What this says about Blood</h2>
+<ul>
+<li><strong>Opus can work in a language that is new to it.</strong> With the guide and the tools of Blood, it changed the rules correctly in 4 of 4 runs.</li>
+<li><strong>The compiler refused code 3 times.</strong> The compiler is the program that checks the code before it runs. Each time the cause was how Blood wants something written, for example a number without a type. It was never a wrong football rule.</li>
+<li><strong>The compiler does not find a wrong football rule.</strong> To check the hidden tests, we planted 32 wrong rules in each language, for example "three players on the bench" instead of two. All 32 wrong Blood versions compiled. The hidden tests refused all 32 in Blood and all 32 in JavaScript.</li>
+</ul>
+<p>The lesson is the same as in the <a href="report.html">study report</a>: Blood checks the form of the code, but you need tests for its meaning.</p>
+
+<h2>Limits</h2>
+<ul>
+<li><strong>The tasks do not separate the languages.</strong> When every run is correct, you cannot see which language prevents more mistakes.</li>
+<li><strong>One model, one game, four tasks.</strong> The result is not valid for other models or programs.</li>
+<li><strong>One case is not tested.</strong> No hidden match has a whistled foul by a keeper, so the tests do not check that a keeper stays on the pitch.</li>
+<li><strong>One counting error was corrected.</strong> After the first 4 runs, our program counted the refusals of the compiler incorrectly. We corrected the program and the published number. The hidden tests also became stricter for the last 4 runs: they compare the events of the match too.</li>
+</ul>
+<p>The runs used a normal Claude subscription. The logs show no extra charge. The field <code>list_price_usd</code> in the result files is what the runs would cost through the paid API. Nobody paid it.</p>
+
+<h2>Why we stopped</h2>
+<p>All 8 runs were correct. We expect that most of 60 similar runs would be correct too. The full race would then measure tokens and time better, but probably not which language prevents mistakes. For that question, the tasks must be so hard that some runs fail.</p>
+
+<h2>The files</h2>
+<p>The folder is called <a href="https://github.com/az9713/blood-sport/tree/main/race"><code>race/</code></a>, because it was made for the full race.</p>
+<div class="tw"><table><thead><tr><th>File</th><th>Content</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/az9713/blood-sport/blob/main/race/trial.json"><code>trial.json</code></a>, <a href="https://github.com/az9713/blood-sport/blob/main/race/trial-2.json"><code>trial-2.json</code></a></td><td>The results of the 8 runs</td></tr>
+<tr><td><a href="https://github.com/az9713/blood-sport/blob/main/race/common.md"><code>common.md</code></a> and one file for each task</td><td>The text that Opus got. After the first 4 runs, two sentences in <code>common.md</code> became stricter</td></tr>
+<tr><td><a href="https://github.com/az9713/blood-sport/blob/main/race/race.py"><code>race.py</code></a></td><td>Starts the runs and stops them at the first sign of an extra cost</td></tr>
+<tr><td><a href="https://github.com/az9713/blood-sport/blob/main/race/test.sh"><code>test.sh</code></a>, <a href="https://github.com/az9713/blood-sport/blob/main/race/trace.mjs"><code>trace.mjs</code></a></td><td>The hidden tests</td></tr>
+<tr><td><a href="https://github.com/az9713/blood-sport/blob/main/race/solve.py"><code>solve.py</code></a>, <a href="https://github.com/az9713/blood-sport/blob/main/race/check.sh"><code>check.sh</code></a></td><td>The correct solutions, the planted mistakes, and the check of the hidden tests</td></tr>
+</tbody></table></div>
+<p>The complete logs of the runs are not published, because they contain paths of a private computer.</p>
+</main></body></html>

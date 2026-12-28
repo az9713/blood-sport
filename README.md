@@ -44,6 +44,16 @@ This game is based on [Opus 5.6 Football](https://github.com/az9713/opus-5.6-foo
 - **The forecast works.** In 1,200 matches, the forecasts agreed with the results. The first of the two runs failed one part of its rule by a small amount, and the second run passed.
 - **Opus helps, but one fixed rule is better.** Opus gained more than random tactics (+0.17 ±0.09 points per match). "Always press high and stand far forward" gained more than Opus (+0.25 ±0.10), because high press is too strong in this game.
 
+### Language trial: 8 runs, not the full race
+
+Claude Opus added four new football rules, each one time in Blood and one time in JavaScript. **The planned full race of 60 runs was not done**, so this trial does not show which language is better for AI agents.
+
+- **All 8 runs were correct**, 4 of 4 in each language. Hidden tests compared 24 complete matches for each run.
+- **Blood used 1.32 times the output tokens** (42,761 against 32,432) and less time (457 against 565 seconds). With one run for each task and language, these differences can be chance.
+- **The Blood compiler does not find a wrong football rule.** We planted 32 wrong rules, and all of them compiled. The hidden tests found all 32.
+
+Read the [language trial page](https://az9713.github.io/blood-sport/trial.html).
+
 ## Web pages
 
 | Page | Content |
@@ -53,6 +63,7 @@ This game is based on [Opus 5.6 Football](https://github.com/az9713/opus-5.6-foo
 | [**Read the Blood code**](https://az9713.github.io/blood-sport/blood-code.html) | Five examples: a rule, a copy of a match, rights, and mistakes that Blood found and did not find |
 | [**Player mathematics**](https://az9713.github.io/blood-sport/player-math.html) | The rules of the computer players as formulas, with links to the Blood code |
 | [**Study report**](https://az9713.github.io/blood-sport/report.html) | Both studies, how to read them, and what they say about Blood |
+| [**Language trial**](https://az9713.github.io/blood-sport/trial.html) | Blood and JavaScript, 8 runs with Claude Opus. The full race was not done |
 | [Tactics report](https://az9713.github.io/blood-sport/diary/report-tactics.html) | The effect of each tactic, 300 matches for each row |
 | [Mistakes in the rules](https://az9713.github.io/blood-sport/diary/mistakes-port.html) | Each mistake of the agent, and what found it |
 | [Mistakes in the coach server](https://az9713.github.io/blood-sport/diary/mistakes-coach.html) | The same for the server, with the messages about rights |
@@ -70,6 +81,7 @@ The public page has no server, so Opus does not coach live there. The game was t
 | [`coach/`](coach) | **The coach server in Blood**, with its judge |
 | [`judge/`](judge) | The programs that compare Blood with JavaScript and measure the tactics and the speed |
 | [`study/`](study) | The two studies, with all raw results and the 90 tactics from Opus |
+| [`race/`](race) | The language trial: tasks, hidden tests and the results of 8 runs |
 | [`web/`](web) | The page. [`play/`](play) is the built version |
 | [`reference/`](reference) | A copy of the original game, which is the reference for the rules |
 | [`diary/`](diary) | Instructions for the agents and their reports |

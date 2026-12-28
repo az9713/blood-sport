@@ -1,0 +1,12 @@
+
+## The rule: the penalty bench
+
+A field player who commits a foul must leave the pitch for 15 minutes.
+
+1. **Who.** The function that punishes a foul with a whistle (`whistleFoul` or `whistle_foul`) sends the player who committed the foul to the bench. This includes a foul with a yellow card, a foul that gives a penalty, and a foul after an advantage that did not come. It does not send a keeper, a player whom the referee sends off for this foul, or a player whose team already has two players on the bench. The player leaves at the point where a player who is sent off leaves: before the restart is prepared.
+2. **On the bench.** The player has `out` set, and everything in the game treats him as a player who was sent off. If the user controls him, the control moves as it does at a sending-off.
+3. **Time.** The player starts with a rest of 900 seconds. In each later step in which `clock` runs, the rest gets smaller by the same product that `clock` gets larger (`DT` times the rate). The jump of `clock` at half-time does not change a rest. When the rest is 0 or less, the player can return, but he stays on the bench, and counts as one of its two players, until rule 4 lets him return.
+4. **Return.** Each call of `restart` first lets all players of both teams return whose rest is 0 or less, before it looks at who is on the pitch. A player who returns is a normal player again, at the place where he is at that moment. His speed (`vx`, `vz`) and his timer `run` become 0, and he does no action. His other values stay.
+5. **Goal.** When a team concedes a goal, also an own goal, the rest of one of its players on the bench becomes 0: the player with the smallest rest, also if that rest is 0 or less already. If two are equal, it is the one with the lower number in the team.
+6. **Shoot-out.** When a shoot-out starts, all players on the bench return as in rule 4, whatever their rest is, before the first penalty is prepared.
+7. **Cover.** A forward (`LW`, `RW`, `ST`) covers for a missing player who is not a forward. Take the players of the team on the bench who are not forwards, in the order of their numbers. Take the forwards of the team on the pitch, in the order of their numbers. The first forward covers for the first missing player, the second for the second. For a forward who covers, `shape` uses the place in the formation and the role of the missing player, wherever it now uses his own. In all other things, also in the rest of `shape`, the forward stays himself, with his own number, role and skills.
