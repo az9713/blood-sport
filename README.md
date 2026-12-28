@@ -31,6 +31,8 @@ This game is based on [Opus 5.6 Football](https://github.com/az9713/opus-5.6-foo
 | **Rights that the compiler checks** | The code that reads the text from Opus has no right to use files, the network or programs. A file read in it does not compile |
 | **Mistakes found early** | The compiler and its tools found 27 mistakes of the AI agents that wrote the Blood code. Five more appeared when a program ran |
 
+**See it in the code:** [Read Blood through a football game](https://az9713.github.io/blood-sport/blood-code.html) explains five pieces of code from this project. You do not need to know Blood. The full guide to the language is my [Blood tutorial](https://az9713.github.io/blood-tutorial/).
+
 ### What Blood did not do
 
 - It did not find two mistakes that were correct Blood code with the wrong meaning. The comparison with the original found one, and the measurements of the tactics found the other.
@@ -48,11 +50,13 @@ This game is based on [Opus 5.6 Football](https://github.com/az9713/opus-5.6-foo
 |---|---|
 | [**Play the game**](https://az9713.github.io/blood-sport/play/) | The game with the live forecast |
 | [**The recorded Opus match**](https://az9713.github.io/blood-sport/play/?rec=opus-1) | Starts the match that Opus coached |
+| [**Read the Blood code**](https://az9713.github.io/blood-sport/blood-code.html) | Five examples: a rule, a copy of a match, rights, and mistakes that Blood found and did not find |
 | [**Study report**](https://az9713.github.io/blood-sport/report.html) | Both studies, how to read them, and what they say about Blood |
 | [Tactics report](https://az9713.github.io/blood-sport/diary/report-tactics.html) | The effect of each tactic, 300 matches for each row |
 | [Mistakes in the rules](https://az9713.github.io/blood-sport/diary/mistakes-port.html) | Each mistake of the agent, and what found it |
 | [Mistakes in the coach server](https://az9713.github.io/blood-sport/diary/mistakes-coach.html) | The same for the server, with the messages about rights |
 | [Plan and idea log](https://az9713.github.io/blood-sport/brainstorm.html) | The plan before the build, and what is built |
+| [Learn Blood](https://az9713.github.io/blood-tutorial/docs/learn-blood.html) | The guide to the language, in my Blood tutorial |
 | [Original JavaScript game](https://az9713.github.io/opus-5.6-football-game/) | The game before Blood |
 
 The public page has no server, so Opus does not coach live there. The game was tested in Chrome on a computer. The phone layout of the new panel is not tested.

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Read Blood through a football game</title>
+<style>
+body{margin:0;background:#0f172a;color:#cbd5e1;font:17px/1.65 system-ui,sans-serif}main{max-width:880px;margin:0 auto;padding:48px 20px 80px}p,li{max-width:72ch}
+h1{font-size:2rem;line-height:1.2;color:#e2e8f0;margin:0 0 8px}h2{font-size:1.45rem;line-height:1.3;color:#e2e8f0;margin:60px 0 12px}h3{font-size:1.05rem;color:#e2e8f0;margin:28px 0 6px}
+.nav{font-size:.92rem;color:#94a3b8;margin:0 0 28px;max-width:none}.sub{color:#94a3b8;margin:0 0 28px}
+strong{color:#e2e8f0}a{color:#2dd4bf}a:focus-visible,pre:focus-visible{outline:2px solid #fb923c}code{font:.88em ui-monospace,Consolas,monospace;color:#e2e8f0}li{margin:6px 0}
+pre{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:14px 16px;margin:8px 0 16px;overflow-x:auto;font:14px/1.55 ui-monospace,Consolas,monospace;color:#e2e8f0}
+pre b{color:#2dd4bf;font-weight:600}pre i{color:#94a3b8;font-style:normal}pre.err{border-color:#fb923c}pre.err b{color:#fb923c}
+.cap{color:#94a3b8;font-size:.92rem;margin:18px 0 0}.tw{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;width:100%;font-size:.94rem}th,td{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border-bottom:1px solid #334155}th{color:#94a3b8;font-weight:600}
+</style></head><body><main>
+<p class="nav"><a href="play/">Play the game</a> · <a href="blood-code.html">Read the Blood code</a> · <a href="report.html">Study report</a> · <a href="diary/report-tactics.html">Tactics</a> · <a href="diary/mistakes-port.html">Mistakes in the rules</a> · <a href="diary/mistakes-coach.html">Mistakes in the coach server</a> · <a href="brainstorm.html">Plan</a> · <a href="https://github.com/az9713/blood-sport">Code</a></p>
+<h1>Read Blood through a football game</h1>
+<p class="sub">Five pieces of real code from this project, with Blood 0.0.25. You do not need to know Blood.</p>
+<p><a href="https://github.com/anomalyco/blood">Blood</a> is a young programming language. AI agents wrote the Blood code of this game. This page shows what the language looks like, what its compiler refuses, and which mistakes it does not see. The compiler is the program that checks the code and builds the game from it.</p>
+<p>All code is from this repo, and "..." marks a cut. For the error messages, I put each mistake into a temporary copy of the code and copied the answer of Blood.</p>
+
+<h2>1. A rule of the game: the ball rolls</h2>
+<p>Grass makes a rolling ball slower. The original game has this rule in JavaScript, and the port has it in Blood.</p>
+<p class="cap">JavaScript, <a href="https://github.com/az9713/blood-sport/blob/main/reference/src/sim/ball.js"><code>reference/src/sim/ball.js</code></a> (I added line breaks)</p>
+<pre tabindex="0" data-src="reference/src/sim/ball.js">const h = Math.hypot(b.vx, b.vz),
+      d = Math.min(h, (roll * (1 - 0.3 * wet) + 0.013 * h * h) * dt),
+      f = h ? 1 - d / h : 0;
+b.vx *= f; b.vz *= f;</pre>
+<p class="cap">Blood, <a href="https://github.com/az9713/blood-sport/blob/main/blood/ball.blood"><code>blood/ball.blood</code></a></p>
+<pre tabindex="0" data-src="blood/ball.blood">pub fn Ball.step(<b>mut b: Ball</b>, wet: f64) <b>-&gt; f64</b> {
+    ...
+        let h = hyp(b.vx, b.vz)
+        let d = h.minimum((ROLL * (1.0 - 0.3 * wet) + 0.013 * h * h) * DT)
+        let f = if <b>h &gt; 0.0</b> { 1.0 - d / h } else { 0.0 }
+        b.vx *= f
+        b.vz *= f</pre>
+<p>The calculation is the same. The Blood version says more:</p>
+<ul>
+<li><code>mut b: Ball</code>: this function gets a ball and may change it. Without <code>mut</code>, it may only read the ball.</li>
+<li><code>wet: f64</code> and <code>-&gt; f64</code>: the function takes and returns a number with a fixed type. The compiler checks each call.</li>
+<li><code>h &gt; 0.0</code>: JavaScript accepts <code>h ?</code> and treats 0 as "no". The Blood code writes the comparison.</li>
+</ul>
+<p>The complete rules run about 7 times as fast in Blood as in the original JavaScript. I did not measure which part of the language gives this speed.</p>
+
+<h2>2. The copy of a match: how the forecast works</h2>
+<p>For a forecast, the game copies the current match and plays the copy to the end, 120 times. This is the function that makes a copy.</p>
+<p class="cap"><a href="https://github.com/az9713/blood-sport/blob/main/blood/border.blood"><code>blood/border.blood</code></a></p>
+<pre tabindex="0" data-src="blood/border.blood">pub fn fb_fork(dst: std.ffi.MutPtr&lt;Match&gt;, <b>src: Match</b>, seed: u32) {
+    <b>let copy = src</b>
+    if seed != 0 { copy.rng = Rng { s: seed } }
+    copy.events.n = 0
+    copy.leave_to_computer()
+    provide { std.Unsafe } { dst.write(copy) }
+}</pre>
+<ul>
+<li><code>let copy = src</code> copies the complete match: all players, the ball, the score and the tactics. It is one block of 18,928 bytes. The JavaScript version keeps a match in many connected objects, which are harder to copy.</li>
+<li><code>copy.rng</code> gives the copy its own luck, so each future is different.</li>
+<li><code>std.Unsafe</code> marks the one line that writes to raw memory of the browser. The compiler cannot check that address, so the code must say it openly.</li>
+</ul>
+<p>The forecast must not change the match that you play. <code>src</code> has no <code>mut</code>, so the compiler guards this. I changed <code>copy.events.n</code> to <code>src.events.n</code>, and Blood refused the code:</p>
+<pre tabindex="0" class="err">[check] rejected cannot_mutate_immutable_borrow: <b>this parameter is a read borrow, so it cannot
+be written through</b>: declare it `mut` in the signature (`mut x: T`) and pass `mut x` at every
+call site, or mutate an owned `x.clone()` (football.fb_fork) at border.blood:150:5</pre>
+
+<h2>3. Rights: the code that reads the text from Opus</h2>
+<p>On your own PC, a small server asks Claude Opus for tactics. The text from an AI model comes from outside, so the code that reads it must have as few rights as possible. In Blood, a package lists its rights in <code>caps</code>. This list is empty:</p>
+<p class="cap"><a href="https://github.com/az9713/blood-sport/blob/main/coach/core/package.blood"><code>coach/core/package.blood</code></a></p>
+<pre tabindex="0" data-src="coach/core/package.blood">/// All code that reads text from outside. `caps: []`: this package cannot open a file, a socket or a program.
+Package {
+    name: "advice"
+    <b>caps: []</b>
+}</pre>
+<p>Then I put one line into this package that reads a file:</p>
+<pre tabindex="0">let _ = std.sys.Fs.read("secret.txt") ?? []</pre>
+<p>Blood refused to build it:</p>
+<pre tabindex="0" class="err">[check] rejected service_wiring: <b>this call needs `std.sys.Fs`, which the enclosing definition
+does not hold</b> — write `needs { std.sys.Fs }` on it, or provide it at the root (advice.prompt)
+at core/advice.blood:88:13</pre>
+<p>The message offers a way out: write <code>needs { std.sys.Fs }</code> on the function. I tried that too. Blood then refused the two places that call the function, because they do not have the right either. So the code cannot get this right silently. Each function on the way must show it, and a reviewer can see it.</p>
+<p>The function that starts Claude does show its right, in its first line:</p>
+<p class="cap"><a href="https://github.com/az9713/blood-sport/blob/main/coach/server/main.blood"><code>coach/server/main.blood</code></a></p>
+<pre tabindex="0" data-src="coach/server/main.blood">fn call_claude(setup: Setup, move prompt: str, mut seen: advice.Seen) <b>needs { std.sys.Process }</b> fails { std.sys.IoError } {</pre>
+<p><strong>Limit:</strong> this is a check of the code, not a safe box for unknown programs. Blood is at an early stage, and its checks can have gaps.</p>
+
+<h2>4. Mistakes that Blood found</h2>
+<h3>Before the program ran</h3>
+<p>An agent used a 64-bit number for the seed of a match, but the seed has 32 bits. It made this mistake in a test. Here is the same mistake in the copy function:</p>
+<pre tabindex="0" class="err">[check] rejected type_mismatch: <b>expected `u32`, found `u64`: convert it with `.to_u32()`</b>
+(football.fb_fork) at border.blood:149:40
+    |
+149 |     if seed != 0 { copy.rng = Rng { s: seed.to_u64() } }</pre>
+<p>The message gives the place, the reason and the correction. This helps an agent, because it can correct the code without a search. Not all messages were this good: the <a href="diary/mistakes-port.html">list of mistakes</a> also shows the messages that did not help.</p>
+<h3>When the program ran</h3>
+<p>If the ball goes in off the goalkeeper, the game takes one "save" away from the keeper:</p>
+<p class="cap"><a href="https://github.com/az9713/blood-sport/blob/main/blood/match.blood"><code>blood/match.blood</code></a></p>
+<pre tabindex="0" data-src="blood/match.blood">if via_keeper { <b>m.stats[1 - t].saves -= 1</b> } else if !own { m.stats[t].on += 1 }</pre>
+<p>First, <code>saves</code> was a <code>u64</code>, a number that cannot be negative. With 0 saves, the result would be -1. Blood did not continue with a wrong number. It stopped and named the line:</p>
+<pre tabindex="0" class="err">blood trap: <b>integer_overflow</b> in football:football.Match.goal at match.blood:1330</pre>
+<p>A test found this after 60 complete matches had passed. The original game gives -1 here, so the port now uses <code>i64</code>, which can be negative.</p>
+
+<h2>5. Mistakes that Blood did not find</h2>
+<p>These two programs were correct Blood code. The compiler accepted them, but they did the wrong thing.</p>
+<h3>Players who trip did not stop</h3>
+<p>The original finds the word "tumble" in the name of a movement. The word "s<strong>tumble</strong>" contains it too, so the rule is also valid for a player who stumbles. The agent did not see this and listed only <code>.Tumble</code>. This is the corrected line:</p>
+<p class="cap">JavaScript, <a href="https://github.com/az9713/blood-sport/blob/main/reference/src/sim/match.js"><code>reference/src/sim/match.js</code></a></p>
+<pre tabindex="0" data-src="reference/src/sim/match.js">sp *= /<b>tumble</b>|throwin|bicycle|catch|card/.test(n) ? 0 : .45;</pre>
+<p class="cap">Blood, <a href="https://github.com/az9713/blood-sport/blob/main/blood/match.blood"><code>blood/match.blood</code></a></p>
+<pre tabindex="0" data-src="blood/match.blood">.Tumble | <b>.Stumble</b> | .Throwin | .Bicycle | .Catch | .Card =&gt; { sp *= 0.0 }</pre>
+<p><strong>What found it:</strong> the comparison with the original game. Only 14 of 60 matches were equal. After the correction, all 60 were equal.</p>
+<h3>A team that never tackled</h3>
+<p>The tactic <code>press</code> goes from 0 to 2. The chance of a tackle was multiplied by it. With <code>press</code> 0, the chance was 0, so the team never tackled. This is the corrected code:</p>
+<p class="cap"><a href="https://github.com/az9713/blood-sport/blob/main/blood/ai.blood"><code>blood/ai.blood</code></a></p>
+<pre tabindex="0" data-src="blood/ai.blood">// SPEC-2: below 1 the team waits, but the player who goes to the ball runs and tackles as usual.
+let eager = m.tactic[t].press<b>.maximum(1.0)</b>
+...
+if m.rnd() &lt; 0.62 * eager { m.all[p].act = Action { n: .Tackle, face: m.all[p].face } }</pre>
+<p><strong>What found it:</strong> a table of 300 matches for each tactic. It showed 0.0 fouls for a team with <code>press</code> 0.</p>
+
+<h2>What to remember</h2>
+<div class="tw"><table>
+<tr><th>Question</th><th>Who answers it</th></tr>
+<tr><td>Do the types agree? May this function change this value? Does it have the right to read a file?</td><td>The Blood compiler, before the program runs</td></tr>
+<tr><td>Is a number outside its range?</td><td>Blood, when the program runs, if a test or a match gets there</td></tr>
+<tr><td>Does the program do what you want?</td><td>Not Blood. You need a comparison, a measurement or a test with the expected result</td></tr>
+</table></div>
+<p>Other languages have some of these checks too. For example, Rust also refuses the mistakes with <code>mut</code> and with the number types. This page shows how Blood works. It does not show that Blood is better.</p>
+<h3>Continue</h3>
+<ul>
+<li><a href="https://az9713.github.io/blood-tutorial/docs/learn-blood.html"><strong>Learn Blood</strong></a>: the full guide, from the first program to a code review. It is part of my <a href="https://az9713.github.io/blood-tutorial/">Blood tutorial</a>.</li>
+<li><a href="report.html">Study report</a>: what the speed of Blood made possible in this game.</li>
+<li><a href="https://github.com/az9713/blood-sport/tree/main/blood"><code>blood/</code></a>: all rules of the game. Start with <code>ball.blood</code>, which is 260 lines.</li>
+</ul>
+</main></body></html>
