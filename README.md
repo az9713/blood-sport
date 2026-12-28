@@ -51,6 +51,7 @@ This game is based on [Opus 5.6 Football](https://github.com/az9713/opus-5.6-foo
 | [**Play the game**](https://az9713.github.io/blood-sport/play/) | The game with the live forecast |
 | [**The recorded Opus match**](https://az9713.github.io/blood-sport/play/?rec=opus-1) | Starts the match that Opus coached |
 | [**Read the Blood code**](https://az9713.github.io/blood-sport/blood-code.html) | Five examples: a rule, a copy of a match, rights, and mistakes that Blood found and did not find |
+| [**Player mathematics**](https://az9713.github.io/blood-sport/player-math.html) | The rules of the computer players as formulas, with links to the Blood code |
 | [**Study report**](https://az9713.github.io/blood-sport/report.html) | Both studies, how to read them, and what they say about Blood |
 | [Tactics report](https://az9713.github.io/blood-sport/diary/report-tactics.html) | The effect of each tactic, 300 matches for each row |
 | [Mistakes in the rules](https://az9713.github.io/blood-sport/diary/mistakes-port.html) | Each mistake of the agent, and what found it |
